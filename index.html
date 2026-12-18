@@ -228,7 +228,9 @@
   #docView iframe{flex:1;border:none;background:#fff;width:100%}
   .vbar{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#fff;border-bottom:1px solid #DCE3EE;font-size:13px}
   .vbar b{overflow:hidden;text-overflow:ellipsis;white-space:pre}
-  #docList .nm{white-space:pre-wrap}   /* show file names exactly as in the folder (keep double spaces) */
+  #docList .nm{white-space:pre-wrap}
+  #docList .dsrc{font-size:10px;font-weight:700;color:#1F4E8C;background:#EAF1FB;border-radius:4px;padding:1px 5px;margin-left:2px}
+  #docList .dsrc.f{color:#5A6478;background:#EEF1F6}   /* show file names exactly as in the folder (keep double spaces) */
   .vbar .pnote{font-size:11.5px;color:#5A6478;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .dlbtn{margin-left:auto;font-size:12px;font-weight:700;color:#fff;background:#1F4E8C;border-radius:5px;padding:5px 10px;text-decoration:none;white-space:nowrap}
   .dlbtn.big{display:inline-block;margin:0;padding:10px 16px;font-size:13px}
@@ -3279,14 +3281,14 @@ function caDedupe(docs,byBase){
 const caPath=(docs,k)=>docs.roots[docs.r[k]]+'/'+(docs.f[k]?docs.f[k]+'/':'')+docs.n[k];
 /* all files of employees that matched the training data (for the document panel) */
 function caFiles(docs,people,perms){
-  const out={e:[],l:[],p:[],n:[],d:[],t:[]}; if(!docs||!docs.n||!people) return out;
+  const out={e:[],l:[],p:[],n:[],d:[],t:[],fm:[],ls:[]}; if(!docs||!docs.n||!people) return out;
   const who=caPeopleMatcher(people); const L=perms&&perms.locs&&perms.locs.length?new Set(perms.locs):null;
   const keep=caDedupe(docs);
   for(let k=0;k<docs.n.length;k++){
     if(!keep[k]) continue;
     const w=who(caEmployeeName(docs.f[k]?docs.f[k].split('/'):[])), emp=w.name, pi=w.pi; if(pi===undefined) continue;
     const loc=people.loc[pi]; if(loc<0||(L&&!L.has(loc))) continue;
-    out.e.push(emp); out.l.push(loc); out.p.push(caPath(docs,k)); out.n.push(docs.n[k]); out.d.push(docs.m[k]); out.t.push(caTypeOf(docs.n[k],true));
+    out.e.push(emp); out.l.push(loc); out.p.push(caPath(docs,k)); out.n.push(docs.n[k]); out.d.push(docs.m[k]); out.t.push(caTypeOf(docs.n[k],true)); out.fm.push(docs.fm?docs.fm[k]:docs.m[k]); out.ls.push(docs.ls?docs.ls[k]:0);
   }
   return out;
 }
@@ -3701,7 +3703,7 @@ let DOC_URL=null;
 function caOpenDocs(g,type){
   const F=CA.files; const m=document.getElementById('docModal');
   const list=[]; const actionSet=new Set(g.docs||[]);
-  if(F){ for(let i=0;i<F.e.length;i++){ if(F.e[i]===g.e) list.push({p:F.p[i],n:F.n[i],d:F.d[i],t:F.t[i]}); } }
+  if(F){ for(let i=0;i<F.e.length;i++){ if(F.e[i]===g.e) list.push({p:F.p[i],n:F.n[i],d:F.d[i],t:F.t[i],fm:F.fm?F.fm[i]:F.d[i],ls:F.ls?F.ls[i]:0}); } }
   else { for(const p of actionSet) list.push({p,n:p.split('/').pop(),d:-1,t:''}); }
   const hit=x=>type?(x.t===type&&actionSet.has(x.p)):actionSet.has(x.p);
   list.sort((a,b)=>(hit(b)-hit(a))||(b.d-a.d));
@@ -3710,7 +3712,7 @@ function caOpenDocs(g,type){
   const ul=document.getElementById('docList');
   ul.innerHTML=list.map((x,i)=>{ const ext=(x.n.split('.').pop()||'').toLowerCase();
     return '<div class="dl'+(hit(x)?' hit':'')+'" data-i="'+i+'"><div class="dn"><span class="ext">'+esc(ext.toUpperCase().slice(0,4))+'</span><span class="nm">'+esc(x.n)+'</span></div>'+
-      '<div class="dm">'+(x.d>=0?fmtDate(x.d):'')+(x.t&&x.t!=='Active'?' · <b style="color:'+(CA_TYPE_COLOR[x.t]||'#5A6478')+'">'+esc(x.t)+'</b>':' · not counted')+'</div></div>'; }).join('')||'<div class="dempty">No files found for this employee.</div>';
+      '<div class="dm"'+(x.d>=0?' title="'+(x.ls?'Date written in the letter. File last modified '+fmtDate(x.fm)+'.':'No date found in the document, so the file\'s modified date is used.')+'"':'')+'>'+(x.d>=0?fmtDate(x.d)+(x.ls?' <span class="dsrc">letter date</span>':' <span class="dsrc f">file date</span>'):'')+(x.t&&x.t!=='Active'?' · <b style="color:'+(CA_TYPE_COLOR[x.t]||'#5A6478')+'">'+esc(x.t)+'</b>':' · not counted')+'</div></div>'; }).join('')||'<div class="dempty">No files found for this employee.</div>';
   ul.querySelectorAll('.dl').forEach(el=>el.addEventListener('click',()=>{ ul.querySelectorAll('.dl').forEach(x=>x.classList.remove('sel')); el.classList.add('sel'); caShowDoc(list[+el.dataset.i]); }));
   m.style.display='flex'; caViewerMsg(CA.repo&&CA.repo.token?'Select a document on the left to open it.':'The documents repository has not been connected yet. An admin can add it in Admin → Data → Documents repository.');
   const first=ul.querySelector('.dl.hit')||ul.querySelector('.dl'); if(first&&CA.repo&&CA.repo.token) first.click();
@@ -3935,22 +3937,29 @@ async function caFetchIndex(R){
   if(r.status===401||r.status===403) throw new Error('The documents key has expired or no longer has access (GitHub '+r.status+').');
   if(!r.ok) throw new Error('GitHub error '+r.status+' while reading the list.');
   const idx=await r.json(); if(!idx||!Array.isArray(idx.folders)) throw new Error('The document list has an unexpected format.');
+  try{   // letter dates read from the documents after each sync (_docdates.json); optional
+    const r2=await fetch(url.replace('/_index.json','/_docdates.json'),{headers:{Authorization:'Bearer '+R.token,Accept:'application/vnd.github.raw'},cache:'no-store'});
+    if(r2.ok){ const dd=await r2.json(); if(dd&&dd.files) idx._dates=dd.files; }
+  }catch(e){}
   return idx;
 }
+const caDay=s=>{ const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?Math.floor(Date.UTC(+m[1],+m[2]-1,+m[3])/864e5):-1; };
 function caParseIndex(idx){
-  const d={roots:[],f:[],n:[],m:[],r:[],up:[]}; let total=0, notUp=0; const per=[];
+  // m = date used for counting: the date written in the letter ("Date: ...") when one was found, otherwise the file's modified date
+  const d={roots:[],f:[],n:[],m:[],r:[],up:[],fm:[],ls:[]}; let total=0, notUp=0, nLetter=0; const per=[]; const DT=idx._dates||null;
   for(const fo of idx.folders){
     const ri=d.roots.length; d.roots.push(fo.root); let c=0;
     for(const x of (fo.files||[])){
       if(/^[^/,]*template[^/,]*\//i.test(String(x.p))) continue;   // template folders are not employee records
       const parts=String(x.p).split('/'); const name=parts.pop();
       if(/^~\$|^(thumbs\.db|desktop\.ini|\.ds_store)$/i.test(name)) continue;   // Office lock files and system files are not documents
-      const m=String(x.d||'').match(/^(\d{4})-(\d{2})-(\d{2})/); const day=m?Math.floor(Date.UTC(+m[1],+m[2]-1,+m[3])/864e5):-1;
-      d.f.push(parts.join('/')); d.n.push(name); d.m.push(day); d.r.push(ri); d.up.push(x.up!==false); c++; total++; if(x.up===false) notUp++;
+      const fday=caDay(x.d), e=DT&&DT[fo.root+'/'+x.p], lday=e&&e.d&&e.m===x.d?caDay(e.d):-1, day=lday>=0?lday:fday;
+      if(lday>=0) nLetter++;
+      d.f.push(parts.join('/')); d.n.push(name); d.m.push(day); d.fm.push(fday); d.ls.push(lday>=0?1:0); d.r.push(ri); d.up.push(x.up!==false); c++; total++; if(x.up===false) notUp++;
     }
     per.push(fo.root+': '+nf.format(c)+' files');
   }
-  return {d,total,notUp,per};
+  return {d,total,notUp,per,nLetter};
 }
 /* Automatic refresh: whenever someone opens the dashboard, read the latest document list from the private repo
    (the nightly sync updates it) so new documents appear without an admin having to load + publish. */
@@ -3964,7 +3973,7 @@ async function caAutoRefresh(payload){
     const have=admin?(ADMIN.caSource&&ADMIN.caSource.generated):(payload.ca&&payload.ca.generated);
     const idx=await caFetchIndex(R);
     CA_AUTO.generated=idx.generated||null;
-    if(have&&idx.generated&&have===idx.generated){ CA_AUTO.status='current'; return; }
+    if(have&&idx.generated&&have===idx.generated&&!idx._dates){ CA_AUTO.status='current'; return; }
     const {d,total}=caParseIndex(idx); if(!total) return;
     const perms=admin?null:payload.profile.perms;
     const upd=idx.generated?new Date(idx.generated).toISOString():new Date().toISOString();
@@ -3985,7 +3994,7 @@ async function caLoadFromRepo(){
   msg.textContent='Reading the document list from '+R.repo+'…';
   try{
     const idx=await caFetchIndex(R);
-    const {d,total,notUp,per}=caParseIndex(idx);
+    const {d,total,notUp,per,nLetter}=caParseIndex(idx);
     if(!total) throw new Error('The document list is empty.');
     const keepOther=ADMIN.caDocs&&ADMIN.caDocs.roots?ADMIN.caDocs.roots.filter(x=>!d.roots.includes(x)):[];
     ADMIN.caDocs=d; ADMIN.caUpdated=new Date().toISOString(); ADMIN.caSource={type:'repo',generated:idx.generated||null,computer:idx.computer||null};
@@ -3993,7 +4002,7 @@ async function caLoadFromRepo(){
     const rows=caDerive(d,ADMIN.people);
     msg.className='msg ok';
     msg.textContent='Loaded the list synced '+(idx.generated?new Date(idx.generated).toLocaleString():'')+'.\n'+per.join(' · ')+(notUp?' ('+nf.format(notUp)+' recordings/system files counted but not uploaded)':'')+
-      '\n'+nf.format(rows.e.length)+' corrective actions for '+nf.format(new Set(rows.e).size)+' employees.'+(keepOther.length?'\nReplaced the earlier lists: '+keepOther.join(', ')+'.':'')+'\nClick Publish so users get it.';
+      '\n'+(nLetter?nf.format(nLetter)+' documents use the date written in the letter; the rest use the file date.\n':'')+nf.format(rows.e.length)+' corrective actions for '+nf.format(new Set(rows.e).size)+' employees.'+(keepOther.length?'\nReplaced the earlier lists: '+keepOther.join(', ')+'.':'')+'\nClick Publish so users get it.';
   }catch(e){ msg.className='msg bad'; msg.textContent=e.message; }
 }
 
@@ -4039,7 +4048,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-18.3';
+const APP_VERSION='2026-12-18.4';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
