@@ -3227,12 +3227,26 @@ function caDerive(docs,people){
     if(best) groups.get(best[0]).push([k,emp,pi,loc,best[1]]);
   }
   const isPdf=k=>/\.pdf$/i.test(docs.n[k]);
+  // Inside one 45-day window: Word/other letters dated more than CA_SAME_DAYS apart are different letters (e.g. two written
+  // warnings two weeks apart); closer than that they are re-saves of one letter (signed version, rebuttal).
+  const CA_SAME_DAYS=7, isAux=k=>/\.(pdf|msg|eml)$/i.test(docs.n[k]);   // PDFs (signed copies) and emails belong to a letter
   const picked=[];
   for(const list of groups.values()){
     list.sort((x,y)=>docs.m[x[0]]-docs.m[y[0]]);
     let cl=[];
-    const flush=()=>{ if(!cl.length) return; const pdf=cl.filter(c=>isPdf(c[0])); const pool=pdf.length?pdf:cl;
-      picked.push(pool.reduce((b,c)=>(docs.m[c[0]]>docs.m[b[0]]||(docs.m[c[0]]===docs.m[b[0]]&&docs.r[c[0]]>=docs.r[b[0]]))?c:b)); cl=[]; };
+    const flush=()=>{ if(!cl.length) return;
+      // Separations: one event, many papers (agreement, severance sheet, signed copy) -> one action.
+      // Otherwise letters more than CA_SAME_DAYS apart are separate actions; a PDF or email joins the nearest letter,
+      // and PDFs/emails with no letter in the window are one action (latest PDF counted).
+      const acts=[], sep=cl[0][4]==='Separation Agreement';
+      for(const c of cl.filter(c=>!isAux(c[0]))){ const last=acts[acts.length-1];
+        if(last&&(sep||docs.m[c[0]]-docs.m[last.items[last.items.length-1][0]]<=CA_SAME_DAYS)) last.items.push(c); else acts.push({items:[c]}); }
+      for(const c of cl.filter(c=>isAux(c[0]))){ let best=null,gap=Infinity;
+        for(const a of acts){ const g=Math.min(...a.items.map(x=>Math.abs(docs.m[x[0]]-docs.m[c[0]]))); if(g<gap){ gap=g; best=a; } }
+        if(best) best.items.push(c); else if(acts.length&&acts[acts.length-1].aux) acts[acts.length-1].items.push(c); else acts.push({items:[c],aux:true}); }
+      for(const a of acts){ const pdf=a.items.filter(c=>isPdf(c[0])); const pool=pdf.length?pdf:a.items;
+        picked.push(pool.reduce((b,c)=>(docs.m[c[0]]>docs.m[b[0]]||(docs.m[c[0]]===docs.m[b[0]]&&docs.r[c[0]]>=docs.r[b[0]]))?c:b)); }
+      cl=[]; };
     for(const c of list){
       const d=docs.m[c[0]];
       if(d<0){ picked.push(c); continue; }                  // no date: cannot be matched, count on its own
@@ -4025,7 +4039,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-18.2';
+const APP_VERSION='2026-12-18.3';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
