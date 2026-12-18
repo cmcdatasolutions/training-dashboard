@@ -227,7 +227,8 @@
   #docView{flex:1;display:flex;flex-direction:column;min-width:0;background:#E9EDF3}
   #docView iframe{flex:1;border:none;background:#fff;width:100%}
   .vbar{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#fff;border-bottom:1px solid #DCE3EE;font-size:13px}
-  .vbar b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vbar b{overflow:hidden;text-overflow:ellipsis;white-space:pre}
+  #docList .nm{white-space:pre-wrap}   /* show file names exactly as in the folder (keep double spaces) */
   .vbar .pnote{font-size:11.5px;color:#5A6478;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .dlbtn{margin-left:auto;font-size:12px;font-weight:700;color:#fff;background:#1F4E8C;border-radius:5px;padding:5px 10px;text-decoration:none;white-space:nowrap}
   .dlbtn.big{display:inline-block;margin:0;padding:10px 16px;font-size:13px}
@@ -3148,6 +3149,28 @@ function caEmployeeName(subs){
   const full=first!==''?first+' '+last:last;
   return full.split('Disciplinary Actions & Terminations').join('').trim();
 }
+/* Match a folder's employee name to the training data. Exact first; otherwise allow a small spelling difference
+   (e.g. folder "Cherpelis, Demitri" for Demetri Cherpelis): same last name (1 letter off at most), same first letter
+   and at most 2 letters off in the first name, and only when exactly one person fits. Returns {pi, name}. */
+function caLev(a,b){ if(a===b) return 0; const m=a.length,n=b.length; if(Math.abs(m-n)>2) return 9; let prev=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){ const cur=[i]; for(let j=1;j<=n;j++) cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1)); prev=cur; } return prev[n]; }
+function caPeopleMatcher(people){
+  const idx=new Map(), byLast=new Map(), memo=new Map(); if(!people) return ()=>({pi:undefined,name:''});
+  people.n.forEach((nm,i)=>{ idx.set(nm,i); const w=nm.trim().split(/\s+/); const last=w[w.length-1]||''; const k=last.slice(0,2); if(!byLast.has(k)) byLast.set(k,[]); byLast.get(k).push(i); });
+  const title=s=>s.replace(/\b([a-z])/g,c=>c.toUpperCase());
+  return emp=>{
+    const key=String(emp||'').toLowerCase().replace(/\s+/g,' ').trim(); if(memo.has(key)) return memo.get(key);
+    let res={pi:idx.get(key),name:emp};
+    if(res.pi===undefined&&key.includes(' ')){
+      const w=key.split(' '), last=w[w.length-1], first=w.slice(0,-1).join(' '); let hits=[], best=9;
+      for(const i of (byLast.get(last.slice(0,2))||[])){ const pw=people.n[i].trim().split(/\s+/), pl=pw[pw.length-1], pf=pw.slice(0,-1).join(' ');
+        if(!pf||pf[0]!==first[0]) continue; const dl=caLev(last,pl), df=caLev(first,pf); if(dl>1||df>2) continue;
+        const d=dl+df; if(d<best){ best=d; hits=[i]; } else if(d===best&&!hits.includes(i)) hits.push(i); }
+      if(hits.length===1) res={pi:hits[0],name:title(people.n[hits[0]])};
+    }
+    memo.set(key,res); return res;
+  };
+}
 const caMgrDisplay=m=>{ if(!m) return ' '; const c=m.indexOf(','); const last=c>0?m.slice(0,c):m, first=c>0?m.slice(c+1):''; return (first.trim()+' '+last.trim()); };
 const caAbb=s=>s==='Active'?'A':s==='Account Closed'?'T':'';
 
@@ -3180,7 +3203,7 @@ const CA_SIGNED_RE=/sign|scan|execut|acknowledg|final|copy|^[\d\s._-]*\.pdf$/i; 
 function caDerive(docs,people){
   const rows={e:[],l:[],m:[],j:[],jc:[],id:[],a:[],t:[],d:[],p:[]};
   if(!docs||!docs.n) return rows;
-  const idx=new Map(); if(people) people.n.forEach((nm,i)=>idx.set(nm,i));
+  const who=caPeopleMatcher(people);
   const CA_PDF_DAYS=45;
   const keep=caDedupe(docs,true);
   // One count per action. Files of the same employee and the same action type dated within CA_PDF_DAYS of each other
@@ -3189,8 +3212,7 @@ function caDerive(docs,people){
   const groups=new Map(), loose=[];
   for(let k=0;k<docs.n.length;k++){
     if(!keep[k]) continue;
-    const emp=caEmployeeName(docs.f[k]?docs.f[k].split('/'):[]);
-    const pi=idx.get(emp.toLowerCase()); const loc=pi===undefined?-1:people.loc[pi];
+    const w=who(caEmployeeName(docs.f[k]?docs.f[k].split('/'):[])), emp=w.name, pi=w.pi; const loc=pi===undefined?-1:people.loc[pi];
     const type=caTypeOf(docs.n[k],loc>=0);
     if(type==='Active'&&/\.pdf$/i.test(docs.n[k])&&CA_SIGNED_RE.test(docs.n[k])){ loose.push([k,emp,pi,loc]); continue; }
     if(type==='Active'||type==='Terminated') continue;      // page filter in the PBIX
@@ -3244,11 +3266,11 @@ const caPath=(docs,k)=>docs.roots[docs.r[k]]+'/'+(docs.f[k]?docs.f[k]+'/':'')+do
 /* all files of employees that matched the training data (for the document panel) */
 function caFiles(docs,people,perms){
   const out={e:[],l:[],p:[],n:[],d:[],t:[]}; if(!docs||!docs.n||!people) return out;
-  const idx=new Map(); people.n.forEach((nm,i)=>idx.set(nm,i)); const L=perms&&perms.locs&&perms.locs.length?new Set(perms.locs):null;
+  const who=caPeopleMatcher(people); const L=perms&&perms.locs&&perms.locs.length?new Set(perms.locs):null;
   const keep=caDedupe(docs);
   for(let k=0;k<docs.n.length;k++){
     if(!keep[k]) continue;
-    const emp=caEmployeeName(docs.f[k]?docs.f[k].split('/'):[]); const pi=idx.get(emp.toLowerCase()); if(pi===undefined) continue;
+    const w=who(caEmployeeName(docs.f[k]?docs.f[k].split('/'):[])), emp=w.name, pi=w.pi; if(pi===undefined) continue;
     const loc=people.loc[pi]; if(loc<0||(L&&!L.has(loc))) continue;
     out.e.push(emp); out.l.push(loc); out.p.push(caPath(docs,k)); out.n.push(docs.n[k]); out.d.push(docs.m[k]); out.t.push(caTypeOf(docs.n[k],true));
   }
@@ -3997,7 +4019,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-11-18.8';
+const APP_VERSION='2026-12-18.1';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
