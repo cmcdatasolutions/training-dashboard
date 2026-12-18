@@ -3798,7 +3798,12 @@ async function officePreview(ext,blob){
 async function caShowDoc(x){
   caViewerMsg('Opening '+esc(x.n)+'…');
   try{
-    const blob=await caFetchDoc(x.p); const ext=(x.n.split('.').pop()||'').toLowerCase(); const mime=DOC_INLINE[ext];
+    const blob=await caFetchDoc(x.p); let ext=/\.[a-z0-9]{1,5}$/i.test(x.n)?x.n.split('.').pop().toLowerCase():'';
+    if(!ext||!DOC_INLINE[ext]&&!['doc','docx','docm','dot','xls','xlsx','xlsm','xlsb','csv','msg','rtf'].includes(ext)){   // no (known) extension: recognise the file by its first bytes
+      const h=new Uint8Array(await blob.slice(0,8).arrayBuffer()), t=String.fromCharCode(...h);
+      const sniff=t.startsWith('%PDF')?'pdf':h[0]===0xFF&&h[1]===0xD8?'jpg':t.startsWith('\x89PNG')?'png':t.startsWith('GIF8')?'gif':t.startsWith('{\\rtf')?'rtf':h[0]===0xD0&&h[1]===0xCF?'doc':h[0]===0x50&&h[1]===0x4B?'docx':'';
+      if(sniff) ext=sniff; }
+    const mime=DOC_INLINE[ext];
     const typed=new Blob([blob],{type:mime||blob.type||'application/octet-stream'}); if(DOC_URL) URL.revokeObjectURL(DOC_URL); DOC_URL=URL.createObjectURL(typed);
     const v=document.getElementById('docView');
     const dl='<a class="dlbtn" href="'+DOC_URL+'" download="'+esc(x.n)+'">⬇ Download</a>';
@@ -3925,6 +3930,7 @@ function caParseIndex(idx){
     for(const x of (fo.files||[])){
       if(/^[^/,]*template[^/,]*\//i.test(String(x.p))) continue;   // template folders are not employee records
       const parts=String(x.p).split('/'); const name=parts.pop();
+      if(/^~\$|^(thumbs\.db|desktop\.ini|\.ds_store)$/i.test(name)) continue;   // Office lock files and system files are not documents
       const m=String(x.d||'').match(/^(\d{4})-(\d{2})-(\d{2})/); const day=m?Math.floor(Date.UTC(+m[1],+m[2]-1,+m[3])/864e5):-1;
       d.f.push(parts.join('/')); d.n.push(name); d.m.push(day); d.r.push(ri); d.up.push(x.up!==false); c++; total++; if(x.up===false) notUp++;
     }
@@ -4019,7 +4025,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-18.1';
+const APP_VERSION='2026-12-18.2';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
