@@ -523,6 +523,11 @@
   .unscards button span{font-size:12px;color:#5A6478}
   .unscards button.on{background:#F4F7FB;border-color:var(--c)}
   .unssec{margin:0 0 16px}
+  /* Non-Signed Actions: category bar and column headings stay in view while scrolling */
+  .unssec .wkdh{position:sticky;top:-18px;z-index:3;height:38px;box-sizing:border-box;border-radius:0}
+  .unssec .wkdt{border-collapse:separate;border-spacing:0}
+  .unssec .wkdt th{position:sticky;top:20px;z-index:2;border-bottom:1px solid #DCE3EE;box-shadow:0 2px 3px rgba(20,40,75,.08)}
+  .unssec .wkdt td{border-top:none;border-bottom:1px solid #EDF1F7}
   .wkdh{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#14284B;color:#fff;font-weight:700;font-size:13.5px;border-radius:8px 8px 0 0}
   .wkdh button{margin-left:auto;font:inherit;font-size:12px;background:rgba(255,255,255,.15);color:#fff;border:none;border-radius:5px;padding:4px 10px;cursor:pointer}
   .wkdt{width:100%;border-collapse:collapse;font-size:13px;border:1px solid #DCE3EE;border-top:none}
@@ -4110,7 +4115,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-18.5';
+const APP_VERSION='2026-12-18.6';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
