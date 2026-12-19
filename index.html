@@ -719,6 +719,17 @@
         <label>Read-only key<input id="rToken" type="password" name="github-readonly-key" autocomplete="new-password" data-lpignore="true" data-1p-ignore spellcheck="false" placeholder="github_pat_…"></label>
         <button id="rSave" class="primary">Test &amp; save</button> <button id="rClear" class="link">Disconnect</button>
         <div id="rMsg" class="msg"></div>
+        <h3 class="sect">Document encryption</h3>
+        <p class="hint">Documents are <b>locked</b> on Courtney's computer before they are uploaded, so GitHub only ever holds scrambled files. Each user gets keys only for the schools they are allowed to see.</p>
+        <div id="lkState" class="note"></div>
+        <div id="lkBox" style="display:none;margin:8px 0"><label>Document key <small>(keep it secret: anyone with it can open every document)</small>
+          <div style="display:flex;gap:8px"><input id="lkKey" readonly style="flex:1;font-family:ui-monospace,Consolas,monospace"><button id="lkCopy" class="ghostbtn" type="button">Copy</button></div></label>
+          <ol class="hint" style="margin:6px 0 0 18px;padding:0;line-height:1.6">
+            <li>GitHub → <b>employee-relations-documents</b> → Settings → Secrets and variables → Actions → <b>New repository secret</b>: name <b>DOCS_MASTER_KEY</b>, value = the key.</li>
+            <li>On Courtney's computer: GitHub Desktop → Pull origin, then double-click <b>scripts\Set-DocumentKey.cmd</b> and paste the key. The check code it shows must match the one above.</li>
+            <li>Click <b>Publish</b> here, so users get their school keys.</li></ol></div>
+        <button id="lkMake" class="primary">Create document key</button> <button id="lkShow" class="link" style="display:none">Show key</button>
+        <div id="lkMsg" class="msg"></div>
         <h3 class="sect">Workday repository (HR task tracker)</h3>
         <p class="hint">Workday tasks, statuses and comments are saved in a <b>private</b> GitHub repository with a key that can <b>write</b> (fine-grained token, only that repository, Contents: Read and write). The key is stored encrypted and given only to admins and users with the Workday permission.</p>
         <div class="grid3"><label>Owner<input id="wOwner"></label><label>Repository<input id="wRepo"></label><label>Branch<input id="wBranch"></label></div>
@@ -1532,6 +1543,26 @@ const PBKDF2_ITER=310000;
 const b64e=buf=>{let s='';const b=buf instanceof Uint8Array?buf:new Uint8Array(buf);for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s);};
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const normEmail=e=>String(e||'').trim().toLowerCase();
+/* Locked documents (see erdlock.py in the documents repository): HMAC-SHA256 key derivation, AES-256-CBC + HMAC-SHA256 */
+const LK_MAGIC=[0x45,0x52,0x44,0x31];
+async function lkHmac(key,data){ const k=await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC',k,typeof data==='string'?new TextEncoder().encode(data):data)); }
+const lkDerive=(key,label)=>lkHmac(key,label);
+async function lkUnlock(key,buf){
+  const b=new Uint8Array(buf); if(b.length<68||LK_MAGIC.some((m,i)=>b[i]!==m)) throw new Error('This file is not locked with the document key.');
+  const tag=await lkHmac(await lkDerive(key,'mac'),b.subarray(0,b.length-32)), t=b.subarray(b.length-32);
+  let diff=0; for(let i=0;i<32;i++) diff|=tag[i]^t[i]; if(diff) throw new Error('The document key does not match (the file may have changed since your access was published).');
+  const ak=await crypto.subtle.importKey('raw',await lkDerive(key,'enc'),{name:'AES-CBC'},false,['decrypt']);
+  return new Uint8Array(await crypto.subtle.decrypt({name:'AES-CBC',iv:b.subarray(4,20)},ak,b.subarray(20,b.length-32)));
+}
+async function lkLock(key,data){
+  const iv=crypto.getRandomValues(new Uint8Array(16)), ak=await crypto.subtle.importKey('raw',await lkDerive(key,'enc'),{name:'AES-CBC'},false,['encrypt']);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-CBC',iv},ak,data)), head=new Uint8Array(20+ct.length);
+  head.set(LK_MAGIC,0); head.set(iv,4); head.set(ct,20);
+  const tag=await lkHmac(await lkDerive(key,'mac'),head), out=new Uint8Array(head.length+32); out.set(head,0); out.set(tag,head.length); return out;
+}
+const lkLoc=v=>String(typeof v==='number'&&Number.isInteger(v)?v:v);   // same text as the GitHub job uses for school|<location>
+async function lkCheck(master){ const h=await lkHmac(master,'check'); return [...h.slice(0,3)].map(x=>x.toString(16).padStart(2,'0').toUpperCase()).join(''); }
 async function sha256hex(str){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function deriveKeyRaw(password,saltBytes,iter){
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
@@ -1626,9 +1657,9 @@ function migrateRoles(){
   setTimeout(()=>toast('Roles updated'+(n?' ('+n+' account'+(n===1?'':'s')+' changed)':'')+'. Click Admin → Publish to apply.'),800);
 }
 function startSession(payload,keyRaw,salt,man){
-  SESSION={email:payload.profile.email,profile:payload.profile,keyRaw,salt,manifest:man,wd:payload.wd||null,caPeople:payload.ca&&payload.ca.people||null,emailOnly:!!payload.profile.emailOnly};
+  SESSION={email:payload.profile.email,profile:payload.profile,keyRaw,salt,manifest:man,wd:payload.wd||null,caPeople:payload.ca&&payload.ca.people||null,caLock:payload.ca&&payload.ca.lock||null,emailOnly:!!payload.profile.emailOnly};
   setPrograms(payload.programs);
-  ADMIN=payload.profile.role==='admin'?{raw:payload.data,users:payload.users||[],source:payload.source,updated:payload.updated,dirty:false,caDocs:payload.caDocs||null,people:payload.people||null,caUpdated:payload.caUpdated||null,docRepo:payload.docRepo||null,mail:payload.mail||null,caSource:payload.caSource||null,groups:payload.groups||[],wdRepo:payload.wdRepo||null,wdVaultKey:payload.wdVaultKey||null,rolesV2:!!payload.rolesV2}:null;
+  ADMIN=payload.profile.role==='admin'?{raw:payload.data,users:payload.users||[],source:payload.source,updated:payload.updated,dirty:false,caDocs:payload.caDocs||null,people:payload.people||null,docKey:payload.docKey||null,caUpdated:payload.caUpdated||null,docRepo:payload.docRepo||null,mail:payload.mail||null,caSource:payload.caSource||null,groups:payload.groups||[],wdRepo:payload.wdRepo||null,wdVaultKey:payload.wdVaultKey||null,rolesV2:!!payload.rolesV2}:null;
   M=buildModel(payload.data); setDefaults(); update(); setMeta(payload.source,M.n,payload.updated);
   const p=payload.profile;
   document.getElementById('who').textContent=(p.name?p.name+' · ':'')+p.email+(p.role==='admin'?' (Superuser)':p.emailOnly?' (Go1)':'');
@@ -2103,7 +2134,7 @@ $('#fSave').onclick=async()=>{
 
 /* Data tab */
 function renderData(){
-  renderDocRepo(); $('#rMsg').textContent='';
+  renderDocRepo(); renderLock(); $('#rMsg').textContent='';
   caFolderSummary(); $('#caMsg').textContent='';
   $('#dSource').textContent=(ADMIN.source||'—')+(ADMIN.imported?'  (imported from '+ADMIN.imported+')':'');
   $('#dUpdated').textContent=ADMIN.updated?new Date(ADMIN.updated).toLocaleString():'—';
@@ -2302,6 +2333,10 @@ async function wdSepLoad(){
   if(!R||!R.token){ WD_SEPT.err='Connect the documents repository first (Admin → Data → Documents repository).'; return null; }
   WD_SEPT.loading=(async()=>{
     try{
+      const tk=ADMIN&&ADMIN.docKey?await lkDerive(b64d(ADMIN.docKey),'templates'):(RG.tpl?b64d(RG.tpl):null);
+      if(tk){ const rl=await caRaw(R,'_templates/separation-templates.enc');
+        if(rl.ok){ const d=JSON.parse(new TextDecoder().decode(await lkUnlock(tk,await rl.arrayBuffer())));
+          WD_SEPT.list=(d.templates||[]).sort((a,b)=>a.group.localeCompare(b.group)||a.name.localeCompare(b.name,undefined,{numeric:true})); WD_SEPT.err=''; return WD_SEPT.list; } }
       const url='https://api.github.com/repos/'+encodeURIComponent(R.owner)+'/'+encodeURIComponent(R.repo)+'/contents/_templates/separation-templates.json?ref='+encodeURIComponent(R.branch||'main');
       const r=await fetch(url,{headers:{Authorization:'Bearer '+R.token,Accept:'application/vnd.github.raw'},cache:'no-store'});
       if(r.status===404) throw new Error('The separation agreement templates have not been built yet. Make sure the "Separation Agreement Templates" folder is in the synced OneDrive folder and run the sync.');
@@ -3100,7 +3135,7 @@ async function publish(cfg){
     return r.json();
   };
   const version=new Date().toISOString();
-  const files={};
+  const files={}; const LK_MASTER=ADMIN.docKey?b64d(ADMIN.docKey):null;
   for(const g of (ADMIN.groups||[])) syncGroup(g);
   if(ADMIN.wdRepo) wdEnsureKeys();
   plog('Encrypting data for '+ADMIN.users.length+' user(s)…'); const keepU=[], keepW=[];
@@ -3109,13 +3144,19 @@ async function publish(cfg){
     const payload={profile:{email:u.email,name:u.name||'',role:u.role,perms:u.perms},updated:ADMIN.updated,source:ADMIN.source,
                    programs:PROGRAMS,
                    data:u.role==='admin'?ADMIN.raw:(u.perms&&u.perms.td===false?emptyRaw():admOf(u.perms).td?ADMIN.raw:subsetRaw(ADMIN.raw,u.perms))};
-    if(u.role==='admin'){ payload.users=ADMIN.users; payload.groups=ADMIN.groups||[]; payload.caDocs=ADMIN.caDocs; payload.people=ADMIN.people; payload.caUpdated=ADMIN.caUpdated; payload.docRepo=ADMIN.docRepo||null; payload.mail=ADMIN.mail||null; payload.caSource=ADMIN.caSource||null; payload.wdRepo=ADMIN.wdRepo||null; payload.wdVaultKey=ADMIN.wdVaultKey||null; payload.rolesV2=!!ADMIN.rolesV2; }
+    if(u.role==='admin'){ payload.users=ADMIN.users; payload.groups=ADMIN.groups||[]; payload.caDocs=ADMIN.caDocs; payload.people=ADMIN.people; payload.caUpdated=ADMIN.caUpdated; payload.docRepo=ADMIN.docRepo||null; payload.docKey=ADMIN.docKey||null; payload.mail=ADMIN.mail||null; payload.caSource=ADMIN.caSource||null; payload.wdRepo=ADMIN.wdRepo||null; payload.wdVaultKey=ADMIN.wdVaultKey||null; payload.rolesV2=!!ADMIN.rolesV2; }
     else if(u.perms&&u.perms.ca){ const cp=admOf(u.perms).ca?null:u.perms;   // Corrective Actions Admin: every location
       payload.ca={rows:caSubset(caDerive(ADMIN.caDocs,ADMIN.people),cp),files:caFiles(ADMIN.caDocs,ADMIN.people,cp),updated:ADMIN.caUpdated,repo:ADMIN.docRepo||null,
-                  people:peopleSubset(ADMIN.people,cp),generated:(ADMIN.caSource&&ADMIN.caSource.generated)||null,admin:!!admOf(u.perms).ca}; }
+                  people:peopleSubset(ADMIN.people,cp),generated:(ADMIN.caSource&&ADMIN.caSource.generated)||null,admin:!!admOf(u.perms).ca};
+      if(LK_MASTER){   // locked documents: keys for this user's schools only (or every school)
+        const locs=cp&&cp.locs&&cp.locs.length?cp.locs:null;
+        payload.ca.lock=locs?{schools:Object.fromEntries(await Promise.all(locs.map(async L=>[lkLoc(L),b64e(await lkDerive(LK_MASTER,'school|'+lkLoc(L)))])))}
+                            :{all:b64e(await lkDerive(LK_MASTER,'all'))};
+      } }
     if(u.role!=='admin'&&u.perms&&u.perms.wd){
       payload.wd={repo:ADMIN.wdRepo||null,staff:wdStaffList(),key:u.wdKey||null};   // their own document key only
-      if(admOf(u.perms).wd) payload.wd.ring=wdRingForPublish();                       // Workday Admin: keys to every document + the HR vault
+      if(admOf(u.perms).wd){ payload.wd.ring=wdRingForPublish();                       // Workday Admin: keys to every document + the HR vault
+        if(LK_MASTER) payload.wd.ring.tpl=b64e(await lkDerive(LK_MASTER,'templates')); }
     }
     if(u.key){ files['data/u/'+h+'.json']=await encryptBundle(payload,b64d(u.key),u.salt); keepU.push(h); }
     // Go1-only users sign in with just their email: a copy that opens Go1 and nothing else
@@ -3128,6 +3169,9 @@ async function publish(cfg){
     if(!u.key&&needsPw(u)){ plog('  ⚠ '+u.email+' — needs a password before they can sign in (Users → Edit → Generate)'); continue; }
     plog('  ✓ '+u.email+' ('+(u.key?nf.format(payload.data.empNo.length)+' rows'+(u.role==='admin'||payload.ca?' + Corrective Actions':''):'email sign-in, Go1 only')+')');
   }
+  if(LK_MASTER&&ADMIN.people){   // employee -> school list for the GitHub job that splits locked documents by school (locked)
+    files['data/cap.json']=JSON.stringify({data:b64e(await lkLock(await lkDerive(LK_MASTER,'people'),new TextEncoder().encode(JSON.stringify({n:ADMIN.people.n,loc:ADMIN.people.loc}))))});
+    plog('  ✓ Locked employee-to-school list for the documents repository'); }
   const manifest={version,updated:ADMIN.updated,source:ADMIN.source,files:keepU,wfiles:keepW};
   files['data/manifest.json']=JSON.stringify(manifest,null,1);
   plog('Connecting to GitHub '+cfg.owner+'/'+cfg.repo+'…');
@@ -3809,6 +3853,14 @@ function caOpenDocs(g,type){
 function caViewerMsg(s,bad){ const v=document.getElementById('docView'); if(DOC_URL){URL.revokeObjectURL(DOC_URL);DOC_URL=null;} v.innerHTML='<div class="dmsg'+(bad?' bad':'')+'">'+s+'</div>'; }
 async function caFetchDoc(path){
   const R=CA.repo; if(!R||!R.token) throw new Error('The documents repository has not been connected yet. Ask an admin to add it in Admin → Data.');
+  const lk=CA_LOCK&&CA_LOCK.keys[path];
+  if(lk){   // locked document: fetch files/<name>.bin and unlock it here, in the browser
+    if(!lk.b) throw new Error('Audio/video recordings are not stored in the documents repository. Ask HR for this recording.');
+    const r=await caRaw(R,'files/'+lk.b+'.bin');
+    if(r.status===401||r.status===403) throw new Error('The documents key has expired or no longer has access. Please ask an admin to update it in Admin → Data.');
+    if(!r.ok) throw new Error('Could not open the file ('+r.status+'). It may have been changed or removed since the list was loaded; refresh the page.');
+    return new Blob([await lkUnlock(b64d(lk.k),await r.arrayBuffer())]);
+  }
   const url='https://api.github.com/repos/'+encodeURIComponent(R.owner)+'/'+encodeURIComponent(R.repo)+'/contents/'+path.split('/').map(encodeURIComponent).join('/')+'?ref='+encodeURIComponent(R.branch||'main');
   const r=await fetch(url,{headers:{Authorization:'Bearer '+R.token,Accept:'application/vnd.github.raw'},cache:'no-store'});
   if(r.status===404){
@@ -4019,7 +4071,39 @@ $('#mTest').onclick=async()=>{
 
 /* ---------------- Admin: load the document list written by the sync script (_index.json in the private repository) ---------------- */
 /* Document list (_index.json written by the sync script) -> caDocs */
+let CA_LOCK=null;   // locked documents: {keys:{'root/path':{b,k}}} once a locked list was read
+function caLockKeys(){   // the list keys this session holds
+  if(ADMIN&&ADMIN.docKey) return {master:b64d(ADMIN.docKey)};
+  const L=SESSION&&SESSION.caLock; return L||null;
+}
+async function caRaw(R,path){
+  const url='https://api.github.com/repos/'+encodeURIComponent(R.owner)+'/'+encodeURIComponent(R.repo)+'/contents/'+path.split('/').map(encodeURIComponent).join('/')+'?ref='+encodeURIComponent(R.branch||'main');
+  return fetch(url,{headers:{Authorization:'Bearer '+R.token,Accept:'application/vnd.github.raw'},cache:'no-store'});
+}
+async function caFetchLocked(R,K){
+  const lists=[];
+  if(K.master) lists.push(['_access/all.enc',await lkDerive(K.master,'all')]);
+  else if(K.all) lists.push(['_access/all.enc',b64d(K.all)]);
+  else if(K.schools) for(const [L,k] of Object.entries(K.schools)) lists.push(['_access/s-'+L.replace(/[^A-Za-z0-9_-]/g,'_')+'.enc',b64d(k)]);
+  const idx={folders:[],_dates:{},generated:null}, byRoot=new Map(), keys={}; let found=0;
+  for(const [path,key] of lists){
+    const r=await caRaw(R,path); if(r.status===404) continue;
+    if(r.status===401||r.status===403) throw new Error('The documents key has expired or no longer has access (GitHub '+r.status+').');
+    if(!r.ok) throw new Error('GitHub error '+r.status+' while reading the document list.');
+    const j=JSON.parse(new TextDecoder().decode(await lkUnlock(key,await r.arrayBuffer()))); found++;
+    if(j.generated&&(!idx.generated||j.generated>idx.generated)) idx.generated=j.generated;
+    for(const root of (j.roots||[])) if(!byRoot.has(root)){ const fo={root,files:[]}; byRoot.set(root,fo); idx.folders.push(fo); }
+    for(const f of j.files){ const rel=f.r+'/'+f.p; if(keys[rel]) continue;
+      let fo=byRoot.get(f.r); if(!fo){ fo={root:f.r,files:[]}; byRoot.set(f.r,fo); idx.folders.push(fo); }
+      fo.files.push({p:f.p,d:f.d,s:f.s,up:f.up!==false&&!!f.b}); keys[rel]={b:f.b||null,k:f.k||null};
+      if(f.dd) idx._dates[rel]={d:f.dd,m:f.dm}; }
+  }
+  if(!found) return null;
+  CA_LOCK={keys}; idx._locked=true; return idx;
+}
 async function caFetchIndex(R){
+  const K=caLockKeys();
+  if(K){ const li=await caFetchLocked(R,K); if(li) return li; }   // locked documents (falls back to the unlocked list while switching over)
   const url='https://api.github.com/repos/'+encodeURIComponent(R.owner)+'/'+encodeURIComponent(R.repo)+'/contents/_index.json?ref='+encodeURIComponent(R.branch||'main');
   const r=await fetch(url,{headers:{Authorization:'Bearer '+R.token,Accept:'application/vnd.github.raw'},cache:'no-store'});
   if(r.status===404) throw new Error('No document list found in the repository yet. Run the sync script (scripts\\Sync-Documents.cmd) on the computer with the folders first.');
@@ -4095,6 +4179,21 @@ async function caLoadFromRepo(){
   }catch(e){ msg.className='msg bad'; msg.textContent=e.message; }
 }
 
+/* Admin: document encryption key */
+async function renderLock(){
+  const k=ADMIN&&ADMIN.docKey; $('#lkMake').style.display=k?'none':''; $('#lkShow').style.display=k?'':'none';
+  $('#lkState').innerHTML=k?'<span class="all">Document key set</span> — check code <b>'+(await lkCheck(b64d(k)))+'</b>.':'<span style="color:#C4521F;font-weight:700">No document key yet</span> — documents are uploaded unlocked.';
+}
+$('#lkMake').onclick=async()=>{
+  if(ADMIN.docKey) return;
+  if(!await uiConfirm('Create the document key?\n\nYou will copy it to GitHub (a secret) and to Courtney\'s computer. From then on every document is locked before upload.')) return;
+  ADMIN.docKey=b64e(crypto.getRandomValues(new Uint8Array(32))); markDirty(); await renderLock();
+  $('#lkKey').value=ADMIN.docKey; $('#lkBox').style.display=''; $('#lkShow').textContent='Hide key';
+  $('#lkMsg').className='msg ok'; $('#lkMsg').textContent='Key created. Follow the 3 steps above. Publish soon: the key is only saved with your account when you publish.';
+};
+$('#lkShow').onclick=()=>{ const show=$('#lkBox').style.display==='none'; $('#lkKey').value=show?ADMIN.docKey:''; $('#lkBox').style.display=show?'':'none'; $('#lkShow').textContent=show?'Hide key':'Show key'; };
+$('#lkCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('#lkKey').value); $('#lkMsg').className='msg ok'; $('#lkMsg').textContent='Copied.'; }catch(e){ $('#lkKey').select(); } };
+
 /* Admin: documents repository settings */
 function renderDocRepo(){
   const r=ADMIN.docRepo||{owner:'cmcdatasolutions',repo:'employee-relations-documents',branch:'main',token:''};
@@ -4137,7 +4236,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-19.2';
+const APP_VERSION='2026-12-19.3';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
