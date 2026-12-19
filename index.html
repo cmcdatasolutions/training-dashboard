@@ -524,9 +524,20 @@
   .unscards button.on{background:#F4F7FB;border-color:var(--c)}
   .unssec{margin:0 0 16px}
   /* Non-Signed Actions: category bar and column headings stay in view while scrolling */
-  .unssec .wkdh{position:sticky;top:-18px;z-index:3;height:38px;box-sizing:border-box;border-radius:0}
+  /* Reports: light background; tabs, the filter/cards segment, category bar and column headings all stay in view */
+  .rpane{--rpbg:#EEF4FB;background:var(--rpbg);margin:-18px -20px;padding:18px 20px;min-height:calc(100% + 36px);box-sizing:border-box;--t1:46px;--t2:200px}
+  .rpane .rptabs{position:sticky;top:-18px;z-index:6;background:var(--rpbg);margin:-18px -20px 14px;padding:10px 20px 0;align-items:flex-end}
+  .rpane .rptabs .rpstat{margin:0 0 6px auto!important;display:flex;flex-direction:row;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#14284B}
+  .rpstat select{min-width:150px;padding:5px 8px;border:1px solid #C9D3E3;border-radius:6px;background:#fff;font:inherit;font-weight:500}
+  .rpane .unstop{position:sticky;top:calc(var(--t1) - 18px);z-index:5;background:var(--rpbg);padding-bottom:4px}
+  .rpane .unscards{margin:12px 0 6px}
+  .rpane .wkhead input,.rpane .wkhead select{background:#fff}
+  .rpane .wktbl,.rpane .wkdt{background:#fff}
+  .rpane .wkdt tbody tr:nth-child(even) td{background:#F8FAFD}
+  .rpane .wkdt tbody tr.pp:hover td{background:#FFF7E0}
+  .unssec .wkdh{position:sticky;top:calc(var(--t2) - 18px);z-index:3;height:38px;box-sizing:border-box;border-radius:0}
   .unssec .wkdt{border-collapse:separate;border-spacing:0}
-  .unssec .wkdt th{position:sticky;top:20px;z-index:2;border-bottom:1px solid #DCE3EE;box-shadow:0 2px 3px rgba(20,40,75,.08)}
+  .unssec .wkdt th{position:sticky;top:calc(var(--t2) + 20px);z-index:2;border-bottom:1px solid #DCE3EE;box-shadow:0 2px 3px rgba(20,40,75,.08)}
   .unssec .wkdt td{border-top:none;border-bottom:1px solid #EDF1F7}
   .wkdh{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#14284B;color:#fff;font-weight:700;font-size:13.5px;border-radius:8px 8px 0 0}
   .wkdh button{margin-left:auto;font:inherit;font-size:12px;background:rgba(255,255,255,.15);color:#fff;border:none;border-radius:5px;padding:4px 10px;cursor:pointer}
@@ -737,8 +748,9 @@
         <table class="iaptbl"><thead><tr><th>Program</th><th style="text-align:right">Modules</th><th style="text-align:right">Enrollments</th><th style="text-align:right">Completed</th><th></th></tr></thead><tbody id="iTbl"></tbody></table>
         <p class="hint">Changes show on your dashboard right away. Click <b>Publish</b> to send them to everyone.</p>
       </div>
-      <div class="admPane" data-t="week">
-        <div class="rptabs"><button data-r="week" class="on">Weekly report</button><button data-r="uns">Non-Signed Actions</button></div>
+      <div class="admPane rpane" data-t="week">
+        <div class="rptabs"><button data-r="week" class="on">Weekly report</button><button data-r="uns">Non-Signed Actions</button>
+          <label class="rpstat">Status<select id="rpStatus"><option value="">All</option><option value="A">A = Active</option><option value="T">T = Terminated</option></select></label></div>
         <div class="rp" data-r="week">
         <div class="wkhead">
           <label>Week<select id="wkSel"></select></label>
@@ -751,12 +763,14 @@
         <p class="hint">Weeks run Monday to Sunday. Dates are the date on each document file, the same date the Corrective Actions dashboard uses. Click any number to see the people and dates; click a person to open the document.</p>
         </div>
         <div class="rp" data-r="uns" style="display:none">
+          <div class="unstop">
           <div class="wkhead">
             <label>Document date from<input type="date" id="unsFrom"></label>
             <label>to<input type="date" id="unsTo"></label>
             <button id="unsExport" class="primary">Export to Excel</button>
           </div>
           <div id="unsSum" class="unscards"></div>
+          </div>
           <div id="unsBody"></div>
           <p class="hint">An action counts as <b>not signed</b> when none of its files has "sign" in the file name (e.g. "signed", "Signature"; words like "resign" or "assign" don't count). Dates are the date written in the document, otherwise the file date. Click a person to open the documents.</p>
         </div>
@@ -2838,17 +2852,21 @@ let WK_HOME=null;
 document.getElementById('btnWeek').onclick=()=>{ const pane=document.querySelector('.admPane[data-t="week"]'); WK_HOME=WK_HOME||pane.parentNode;
   $('#wkOvBody').appendChild(pane); pane.style.display='block'; $('#wkOverlay').style.display='flex'; renderWeek(); renderUns(); };
 document.querySelectorAll('.rptabs button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('.rptabs button').forEach(x=>x.classList.toggle('on',x===b));
-  document.querySelectorAll('.rp').forEach(p=>p.style.display=p.dataset.r===b.dataset.r?'':'none'); if(b.dataset.r==='uns') renderUns(); else renderWeek(); });
+  document.querySelectorAll('.rp').forEach(p=>p.style.display=p.dataset.r===b.dataset.r?'':'none'); if(b.dataset.r==='uns') renderUns(); else renderWeek(); rpLayout(); });
 document.getElementById('wkOvClose').onclick=()=>{ const pane=document.querySelector('.admPane[data-t="week"]'); if(WK_HOME) WK_HOME.appendChild(pane); pane.style.display='none'; $('#wkOverlay').style.display='none'; };
 const WK_TYPES=['Verbal Warning','Written Warning','Final Warning','Letter Of Concern','Separation Agreement','Employee Success Plan'];
 const WK_WARN=new Set(['Verbal Warning','Written Warning','Final Warning']);
 const wkStart=d=>d-((d+3)%7);   // Monday of the week (day numbers count from Thu 1 Jan 1970)
 const fmtShort=d=>new Date(d*864e5).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 let WK={week:null,pick:null};
-function wkRows(){ const R=CA.rows; return R&&R.e?R:{e:[],l:[],m:[],j:[],t:[],d:[],p:[]}; }
+function wkRows(){ const R=CA.rows; return R&&R.e?R:{e:[],l:[],m:[],j:[],t:[],d:[],p:[],a:[]}; }
+const rpOk=(R,i)=>{ const st=$('#rpStatus').value; return !st||(R.a&&R.a[i])===st; };   // Status filter (A = Active, T = Terminated)
+function rpLayout(){ const pane=document.querySelector('.rpane'); if(!pane) return; const t1=pane.querySelector('.rptabs').offsetHeight, top=pane.querySelector('.unstop');
+  pane.style.setProperty('--t1',t1+'px'); pane.style.setProperty('--t2',(t1+(top&&top.offsetParent?top.offsetHeight:0))+'px'); }
+window.addEventListener('resize',rpLayout);
 function renderWeek(){
   const R=wkRows(), cnt=new Map();
-  for(let i=0;i<R.e.length;i++){ if(R.d[i]<0) continue; const w=wkStart(R.d[i]); cnt.set(w,(cnt.get(w)||0)+1); }
+  for(let i=0;i<R.e.length;i++){ if(R.d[i]<0||!rpOk(R,i)) continue; const w=wkStart(R.d[i]); cnt.set(w,(cnt.get(w)||0)+1); }
   const cur=wkStart(Math.floor(Date.now()/864e5));
   const weeks=[...new Set([cur,...cnt.keys()])].filter(w=>w<=cur).sort((a,b)=>b-a);
   if(WK.week===null||!weeks.includes(WK.week)) WK.week=weeks.find(w=>cnt.get(w))??cur;   // newest week that has actions
@@ -2858,7 +2876,7 @@ function renderWeek(){
 }
 function wkData(){
   const R=wkRows(), a=WK.week, b=WK.week+6, by=new Map(), all=[];
-  for(let i=0;i<R.e.length;i++){ const d=R.d[i]; if(d<a||d>b) continue;
+  for(let i=0;i<R.e.length;i++){ const d=R.d[i]; if(d<a||d>b||!rpOk(R,i)) continue;
     const l=R.l[i]; let g=by.get(l); if(!g){ g={l,n:{},w:0,t:0,idx:[]}; by.set(l,g); }
     g.n[R.t[i]]=(g.n[R.t[i]]||0)+1; g.t++; if(WK_WARN.has(R.t[i])) g.w++; g.idx.push(i); all.push(i); }
   const active=by.size;
@@ -2918,7 +2936,7 @@ const dayOf=v=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||''); return m?Math.
 function unsData(){
   const R=wkRows(), a=dayOf($('#unsFrom').value), b=dayOf($('#unsTo').value), by=new Map(WK_TYPES.map(t=>[t,[]]));
   if(!R.s) return {by,old:true};
-  for(let i=0;i<R.e.length;i++){ if(R.s[i]) continue; const d=R.d[i]; if((a!==null||b!==null)&&d<0) continue; if(a!==null&&d<a) continue; if(b!==null&&d>b) continue;
+  for(let i=0;i<R.e.length;i++){ if(R.s[i]||!rpOk(R,i)) continue; const d=R.d[i]; if((a!==null||b!==null)&&d<0) continue; if(a!==null&&d<a) continue; if(b!==null&&d>b) continue;
     if(!by.has(R.t[i])) by.set(R.t[i],[]); by.get(R.t[i]).push(i); }
   for(const l of by.values()) l.sort((x,y)=>(R.l[x]-R.l[y])||String(R.e[x]).localeCompare(R.e[y])||(R.d[y]-R.d[x]));
   return {by};
@@ -2936,7 +2954,9 @@ function renderUns(){
       l.map(i=>'<tr class="pp" data-i="'+i+'" title="Open the documents"><td>'+(R.l[i]<0?BLANK:R.l[i])+'</td><td class="nm">'+esc(R.e[i])+'</td><td>'+esc(R.m[i]||'')+'</td><td>'+(R.d[i]>=0?fmtDate(R.d[i]):'')+'</td></tr>').join('')+'</tbody></table></div>').join('')
     :'<p class="hint">Every action in this period has a signed document.</p>';
   $('#unsBody').querySelectorAll('tr.pp').forEach(tr=>tr.onclick=()=>{ const i=+tr.dataset.i; caOpenDocs({e:R.e[i],l:R.l[i],j:R.j[i],m:R.m[i],docs:[R.p[i]]},R.t[i]); });
+  rpLayout();
 }
+$('#rpStatus').onchange=()=>{ WK.pick=null; renderWeek(); renderUns(); };
 $('#unsFrom').onchange=renderUns; $('#unsTo').onchange=renderUns;
 $('#unsExport').onclick=async()=>{
   try{ await ensureXLSX(); }catch(e){ uiAlert('Could not load the Excel tool: '+e.message); return; }
@@ -2945,7 +2965,7 @@ $('#unsExport').onclick=async()=>{
   const det=[['Category','Location','Employee name','Manager','Document date','Document']];
   for(const [t,l] of by) for(const i of l) det.push([t,R.l[i]<0?BLANK:R.l[i],R.e[i],R.m[i]||'',R.d[i]>=0?fmtDate(R.d[i]):'',String(R.p[i]||'').split('/').pop()]);
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(sum),'Summary'); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),'Non-signed actions');
-  XLSX.writeFile(wb,'Non_Signed_Actions_'+isoDate(Math.floor(Date.now()/864e5))+'.xlsx');
+  XLSX.writeFile(wb,'Non_Signed_Actions_'+($('#rpStatus').value?($('#rpStatus').value==='A'?'Active_':'Terminated_'):'')+isoDate(Math.floor(Date.now()/864e5))+'.xlsx');
 };
 
 /* ---------------- Admin: Create IAP ---------------- */
@@ -4115,7 +4135,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-18.6';
+const APP_VERSION='2026-12-19.1';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
