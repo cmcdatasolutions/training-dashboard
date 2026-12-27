@@ -556,6 +556,11 @@
   #scView .wdbar #scNote{color:#2B3445}
   #scView .wdbar .wdxls{background:#fff;border-color:#1D6F42;color:#1D6F42}
   #scView .wdbar .wdxls:hover,#scView .wdbar .scimp:hover{background:#EAEEF4}
+  .sclink{font:inherit;font-weight:700;padding:0;border:none;background:none;color:#1F4E8C;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+  .sclink:hover{color:#14284B}
+  .sclink.add{font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap}
+  .sclink.add:hover{text-decoration:underline}
+  .schow{margin:0 0 10px;font-size:13px;color:#2B3445}
   .scgrip{position:absolute;top:0;right:0;bottom:0;width:10px;cursor:col-resize;touch-action:none}
   .scgrip:hover,.scgrip:focus-visible,.scgrip.on{background:#8FB4E3;outline:none}
   .sctbl.fixed{table-layout:fixed}
@@ -563,7 +568,10 @@
   .sctbl.fixed th{overflow:hidden}
   body.scdrag,body.scdrag *{cursor:col-resize!important;user-select:none}
   #scTip{position:fixed;z-index:262000;display:none;max-width:290px;padding:9px 12px;background:#14284B;color:#fff;font-size:12.5px;line-height:1.45;border-radius:4px;white-space:pre-line;pointer-events:none}
-  #scView th[data-tip]{cursor:help}
+  #scView th[data-tip]{cursor:pointer;user-select:none}
+  #scView th[data-tip]:hover{background:#1F3A68}
+  .scarr{margin-left:5px;font-size:10px;opacity:.45}
+  th[aria-sort] .scarr{opacity:1}
   .sctip{border-bottom:1px dotted #5A6478;cursor:help;align-self:flex-start}
   #scStats{gap:0;flex-wrap:nowrap;background:#F4F6F9;border:1px solid #C3CCDA}
   #scStats .wdstat{background:none;border:none;border-right:1px solid #C3CCDA;border-radius:0;box-shadow:none;padding:7px 16px 6px;min-width:112px;border-bottom:2px solid transparent}
@@ -3962,6 +3970,23 @@ function scShow(on){
   $('#scView').style.display=on?'flex':'none'; if(!on) return;
   WD.repo=wdRepoFor(); scBuild(); scRender(); scLoad();
 }
+/* sorting: first click A-Z / low-high, second click reverses, third goes back to critical roles first. Blanks always go last. */
+const SC_SORT={
+  role:r=>r.title, loc:r=>r.loc<0?null:r.loc,
+  holder:r=>r.who.length?r.who[0].name:null,
+  mgr:r=>(r.who.find(p=>p.mgr)||{}).mgr||null,
+  crit:r=>r.plan&&r.plan.critical?0:1,
+  cov:r=>({none:0,dev:1,ok:2})[scCov(r.plan)]??null,
+  succ:r=>((r.plan&&r.plan.succ)||[]).length,
+  cover:r=>{ const p=r.plan||{}, x=p.cover&&SC.emp.get(p.cover); return (x?x.name:p.coverName)||null; } };
+function scCmp(a,b){
+  const o=SC.sort, tie=a.title.localeCompare(b.title)||a.loc-b.loc;
+  if(!o) return (!!(b.plan&&b.plan.critical)-!!(a.plan&&a.plan.critical))||tie;
+  const x=SC_SORT[o.k](a), y=SC_SORT[o.k](b);
+  if(x===null||y===null) return (x===null)-(y===null)||tie;
+  return (typeof x==='number'?x-y:x.localeCompare(y,undefined,{sensitivity:'base'}))*o.d||tie;
+}
+function scSortBy(k){ const o=SC.sort; SC.sort=!o||o.k!==k?{k,d:1}:o.d===1?{k,d:-1}:null; SC.max=200; scRender(); }
 function scFiltered(){
   const f=SC.filt,q=f.q.trim().toLowerCase();
   return scRoles().filter(r=>{ const c=scCov(r.plan), crit=!!(r.plan&&r.plan.critical);
@@ -3971,7 +3996,7 @@ function scFiltered(){
     else if(f.show==='one'&&r.who.length!==1) return false;
     else if(f.show==='vac'&&r.who.length) return false;
     return !q||[r.title,...r.who.flatMap(p=>[p.name,p.mgr]),...((r.plan&&r.plan.succ)||[]).map(s=>s.name)].join(' ').toLowerCase().includes(q);
-  }).sort((a,b)=>(!!(b.plan&&b.plan.critical)-!!(a.plan&&a.plan.critical))||a.title.localeCompare(b.title)||a.loc-b.loc);
+  }).sort(scCmp);
 }
 const scNames=r=>r.who.length?r.who.slice(0,3).map(p=>esc(p.name)).join('<br>')+(r.who.length>3?'<span class="sub">and '+(r.who.length-3)+' more</span>':''):'<span class="scgone">Vacant</span>';
 function scRender(){
@@ -3984,17 +4009,20 @@ function scRender(){
   if(!SC.loaded){ body.innerHTML='<div class="wdempty">Loading the succession plan…</div>'; return; }
   const rows=SC.shown=scFiltered(); $('#scNote').textContent=nf.format(rows.length)+' role'+(rows.length===1?'':'s');
   body.innerHTML=(SC.unpub?'<div class="wdempty" style="margin:0 0 12px;max-width:none;padding:12px;text-align:left">To start saving, click <b>Admin → Publish</b> once. This gives Superusers the key that protects succession plans.</div>':'')+
-   (rows.length?'<table class="wdtbl sctbl"><colgroup>'+SC_COLS.map(k=>'<col data-w="'+k+'">').join('')+'</colgroup><thead><tr>'+[['role','Role'],['loc','Loc'],['holder','Current holder'],['mgr','Manager'],['crit','Critical?'],['cov','Coverage'],['succ','Successors'],['cover','Emergency cover']].map(([k,t])=>'<th'+(k==='loc'?' class="c"':'')+' data-tip="'+k+'" tabindex="0">'+t+'<span class="scgrip" data-g="'+k+'" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Width of the '+t+' column" title="Drag to change the width. Double-click to reset all columns."></span></th>').join('')+'</tr></thead><tbody>'+
+   (rows.length?'<p class="schow">Click a role to open it and mark it critical, set emergency cover or edit successors and their experience. Click a heading to sort.</p><table class="wdtbl sctbl"><colgroup>'+SC_COLS.map(k=>'<col data-w="'+k+'">').join('')+'</colgroup><thead><tr>'+[['role','Role'],['loc','Loc'],['holder','Current holder'],['mgr','Manager'],['crit','Critical?'],['cov','Coverage'],['succ','Successors'],['cover','Emergency cover']].map(([k,t])=>'<th'+(k==='loc'?' class="c"':'')+' data-tip="'+k+'"'+(SC.sort&&SC.sort.k===k?' aria-sort="'+(SC.sort.d>0?'ascending':'descending')+'"':'')+' tabindex="0">'+t+'<span class="scarr" aria-hidden="true">'+(SC.sort&&SC.sort.k===k?(SC.sort.d>0?'▲':'▼'):'↕')+'</span><span class="scgrip" data-g="'+k+'" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Width of the '+t+' column" title="Drag to change the width. Double-click to reset all columns."></span></th>').join('')+'</tr></thead><tbody>'+
     rows.slice(0,SC.max).map(r=>{ const p=r.plan||{}, c=scCov(p), cov=p.cover&&SC.emp.get(p.cover);
-      return '<tr data-id="1" data-k="'+esc(r.k)+'" tabindex="0"><td><b>'+esc(r.title)+'</b></td><td class="c">'+scLocTxt(r.loc)+'</td><td>'+scNames(r)+'</td><td>'+esc([...new Set(r.who.map(x=>x.mgr).filter(Boolean))].slice(0,2).join(', ')||'—')+'</td>'+
+      return '<tr data-id="1" data-k="'+esc(r.k)+'" ><td><button class="sclink" title="Open this role">'+esc(r.title)+'</button></td><td class="c">'+scLocTxt(r.loc)+'</td><td>'+scNames(r)+'</td><td>'+esc([...new Set(r.who.map(x=>x.mgr).filter(Boolean))].slice(0,2).join(', ')||'—')+'</td>'+
         '<td>'+(p.critical?'<span class="scstar on">Critical</span>':'<span class="sub">Not marked</span>')+'</td>'+
         '<td>'+(c?'<span class="wdpill" style="color:'+SC_COV[c][1]+';background:'+SC_COV[c][1]+'1F">'+SC_COV[c][0]+'</span>':'')+'</td>'+
-        '<td>'+(p.succ||[]).map(s=>'<div class="scsucc" style="--c:'+SC_READY[s.ready][1]+'"><i></i><span>'+esc(s.name)+' <span class="'+(SC.emp.has(s.emp)?'sub':'scgone')+'" style="display:inline">'+(SC.emp.has(s.emp)?SC_READY[s.ready][0]:'no longer active')+'</span></span></div>').join('')+'</td>'+
+        '<td>'+(p.succ||[]).map(s=>'<div class="scsucc" style="--c:'+SC_READY[s.ready][1]+'"><i></i><span>'+esc(s.name)+' <span class="'+(SC.emp.has(s.emp)?'sub':'scgone')+'" style="display:inline">'+(SC.emp.has(s.emp)?SC_READY[s.ready][0]:'no longer active')+'</span></span></div>').join('')+'<button class="sclink add" data-add1="1" aria-label="Add a successor for '+esc(r.title)+', location '+scLocTxt(r.loc)+'">+ Add successor</button></td>'+
         '<td>'+(p.cover?esc(cov?cov.name:p.coverName)+(cov?'':' <span class="scgone">no longer active</span>'):'')+'</td></tr>'; }).join('')+'</tbody></table>'+
       (rows.length>SC.max?'<button class="scmore">Show more ('+nf.format(rows.length-SC.max)+' left)</button>':'')
     :'<div class="wdempty">No roles match these filters.</div>');
-  body.querySelectorAll('tr[data-k]').forEach(tr=>{ tr.onclick=()=>scOpen(tr.dataset.k); tr.onkeydown=e=>{ if(e.key==='Enter') scOpen(tr.dataset.k); }; });
+  body.querySelectorAll('tr[data-k]').forEach(tr=>{ tr.onclick=e=>scOpen(tr.dataset.k,!!e.target.closest('[data-add1]')); });
   scApplyW();
+  body.querySelectorAll('.sctbl th').forEach(h=>{ const go=()=>scSortBy(h.dataset.tip);
+    h.onclick=e=>{ if(!e.target.closest('.scgrip')) go(); };
+    h.onkeydown=e=>{ if(e.target===h&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); go(); const n=$('#wdBodySc th[data-tip="'+h.dataset.tip+'"]'); if(n) n.focus(); } }; });
   const m=body.querySelector('.scmore'); if(m) m.onclick=()=>{ SC.max+=200; scRender(); };
 }
 
@@ -4016,19 +4044,19 @@ function scSetW(k,w){ SC_W[k]=Math.max(SC_MINW,Math.min(1500,Math.round(w))); sc
   B.addEventListener('keydown',e=>{ const g=grip(e); if(!g||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')) return; e.preventDefault(); scStartW(); scSetW(g.dataset.g,SC_W[g.dataset.g]+(e.key==='ArrowRight'?16:-16)); scKeepW(); }); }
 
 /* ---- one role ---- */
-function scOpen(k){
+function scOpen(k,add){
   const r=scRoles().find(x=>x.k===k); if(!r) return; const p=r.plan||{};
   SC.edit={r,base:p.updatedAt||'',d:{critical:!!p.critical,why:p.why||'',risk:p.risk||'',when:p.when||'',cover:p.cover||null,coverName:p.coverName||'',succ:(p.succ||[]).map(s=>({...s})),notes:p.notes||''}};
   SC.edit.was=JSON.stringify(SC.edit.d); SC.edit.x={}; SC.edit.xbase={}; SC.edit.open=new Set();
   $('#scTitle').textContent=r.title+' · Location '+scLocTxt(r.loc); $('#scMsg').textContent=''; $('#scMsg').className='msg';
-  scForm(); $('#scForm').style.display='flex'; $('#scCrit').focus();
+  scForm(); $('#scForm').style.display='flex'; $('#scMain').scrollTop=0; if(add){ $('#scSuccH').scrollIntoView({block:'start'}); $('#scAddQ').focus(); } else $('#scCrit').focus();
 }
 function scSide(){
   const {r,d}=SC.edit, hold=new Set(r.who.map(p=>p.emp)), names=new Set(r.who.map(p=>scNorm(p.name)));
   const reports=[...SC.emp.values()].filter(p=>p.mgr&&names.has(scNorm(p.mgr))&&!hold.has(p.emp)).sort((a,b)=>a.name.localeCompare(b.name));
   const peers=[...SC.emp.values()].filter(p=>p.title.toLowerCase()===r.title.toLowerCase()&&p.loc!==r.loc).sort((a,b)=>a.loc-b.loc);
   const card=p=>'<div class="schold scadd"><div><b>'+esc(p.name)+'</b><span class="sub">'+esc(p.title||'')+' · Loc '+scLocTxt(p.loc)+'</span></div><button data-add="'+p.emp+'"'+(d.succ.some(s=>s.emp===p.emp)?' disabled>Added':'>Add')+'</button></div>';
-  const more=(L)=>L.slice(0,8).map(card).join('')+(L.length>8?'<p class="schint">'+(L.length-8)+' more; search by name on the right.</p>':'');
+  const more=(L)=>L.slice(0,8).map(card).join('')+(L.length>8?'<p class="schint">'+(L.length-8)+' more; search by name under Successors.</p>':'');
   $('#scSide').innerHTML='<h4 style="margin-top:0">Current holder'+(r.who.length===1?'':'s ('+r.who.length+')')+'</h4>'+(r.who.slice(0,8).map(p=>'<div class="schold"><b>'+esc(p.name)+'</b><span class="sub">Manager: '+esc(p.mgr||'not in the data')+'</span><span class="sub">'+scTrain(p)+'</span></div>').join('')||'<div class="schold scgone">Vacant</div>')+
     (reports.length?'<h4>Their direct reports</h4>'+more(reports):'')+(peers.length?'<h4>Same role elsewhere</h4>'+more(peers):'')+
     '<p class="schint">These lists come from reporting lines and job titles only. They are not an assessment of anyone.</p>';
@@ -4041,11 +4069,10 @@ function scForm(){
     '<label>Why it matters<input id="scWhy" maxlength="300" value="'+esc(d.why)+'" placeholder="What stops or slips if this role is empty?"></label>'+
     '<div class="grid2"><label>'+scT('risk','Vacancy risk')+'<select id="scRisk">'+risk.map(([v,t])=>'<option value="'+v+'"'+(d.risk===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label><label>'+scT('when','Known vacancy date (optional)')+'<input type="date" id="scWhen" value="'+esc(d.when)+'"></label></div>'+
     '<label>'+scT('cover','Emergency cover')+'<input id="scCover" list="scPeople" autocomplete="off" value="'+esc(cov?scLabel(cov):d.coverName)+'" placeholder="Who steps in tomorrow if needed?"></label>'+
-    '<h4>Successors</h4><div id="scSucc">'+(d.succ.map((s,i)=>{ const p=SC.emp.get(s.emp), o=scOthers(s.emp,r.k);
+    '<h4 id="scSuccH">Successors</h4><label>Add a successor<input id="scAddQ" list="scPeople" autocomplete="off" placeholder="Start typing a name, then choose the person from the list"></label><div id="scSucc">'+(d.succ.map((s,i)=>{ const p=SC.emp.get(s.emp), o=scOthers(s.emp,r.k);
       return '<div class="scrow" style="--c:'+SC_READY[s.ready][1]+'"><div class="top"><div><b>'+esc(s.name)+'</b> '+(p?'<span class="sub">'+esc(p.title)+' · Loc '+scLocTxt(p.loc)+'<br>'+scTrain(p)+(o?'<br><b>Also named for '+o+' other role'+(o===1?'':'s')+'</b>':'')+'</span>':'<span class="scgone">No longer active</span>')+'</div>'+
         '<select data-r="'+i+'" aria-label="Readiness of '+esc(s.name)+'">'+Object.entries(SC_READY).map(([v,x])=>'<option value="'+v+'"'+(s.ready===v?' selected':'')+'>'+x[0]+'</option>').join('')+'</select><button class="scrm" data-x="'+i+'">Remove</button></div>'+
-        '<label>'+scT('dev','Development needed')+'<input data-d="'+i+'" maxlength="400" value="'+esc(s.dev||'')+'" placeholder="Experience, training or credentials to gain first"></label>'+scExpForm(s)+'</div>'; }).join('')||'<p class="schint">No successors yet. Add someone from the left, or search below.</p>')+'</div>'+
-    '<label>Add a successor<input id="scAddQ" list="scPeople" autocomplete="off" placeholder="Start typing a name"></label>'+
+        '<label>'+scT('dev','Development needed')+'<input data-d="'+i+'" maxlength="400" value="'+esc(s.dev||'')+'" placeholder="Experience, training or credentials to gain first"></label>'+scExpForm(s)+'</div>'; }).join('')||'<p class="schint">No successors yet. Search for a name above, or click Add beside someone on the left.</p>')+'</div>'+
     '<h4>Notes</h4><p class="schint">Keep notes to skills, experience and business need. Leave out age, health, family and guesses about retirement.</p><label><textarea id="scNotes" rows="3" maxlength="2000" aria-label="Notes">'+esc(d.notes)+'</textarea></label>';
   const bind=(id,k,ev)=>$(id).addEventListener(ev||'input',e=>{ d[k]=e.target.type==='checkbox'?e.target.checked:e.target.value; });
   bind('#scCrit','critical','change'); bind('#scWhy','why'); bind('#scRisk','risk','change'); bind('#scWhen','when'); bind('#scNotes','notes');
@@ -4633,7 +4660,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-27.6';
+const APP_VERSION='2026-12-27.7';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
