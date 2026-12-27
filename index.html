@@ -556,6 +556,12 @@
   #scView .wdbar #scNote{color:#2B3445}
   #scView .wdbar .wdxls{background:#fff;border-color:#1D6F42;color:#1D6F42}
   #scView .wdbar .wdxls:hover,#scView .wdbar .scimp:hover{background:#EAEEF4}
+  .scgrip{position:absolute;top:0;right:0;bottom:0;width:10px;cursor:col-resize;touch-action:none}
+  .scgrip:hover,.scgrip:focus-visible,.scgrip.on{background:#8FB4E3;outline:none}
+  .sctbl.fixed{table-layout:fixed}
+  .sctbl.fixed td{overflow:hidden;overflow-wrap:anywhere}
+  .sctbl.fixed th{overflow:hidden}
+  body.scdrag,body.scdrag *{cursor:col-resize!important;user-select:none}
   #scTip{position:fixed;z-index:262000;display:none;max-width:290px;padding:9px 12px;background:#14284B;color:#fff;font-size:12.5px;line-height:1.45;border-radius:4px;white-space:pre-line;pointer-events:none}
   #scView th[data-tip]{cursor:help}
   .sctip{border-bottom:1px dotted #5A6478;cursor:help;align-self:flex-start}
@@ -3871,7 +3877,7 @@ const SC_TIP={
   asof:'The date this information was given or last confirmed, so you can tell when it is out of date.'};
 const scT=(k,t)=>'<span class="sctip" data-tip="'+k+'">'+t+'</span>';
 { const box=()=>document.getElementById('scTip'), hide=()=>{ box().style.display='none'; };
-  const show=e=>{ const el=e.target.closest&&e.target.closest('[data-tip]'); if(!el||(e.type==='focusin'&&!el.matches(':focus-visible'))) return hide();
+  const show=e=>{ const el=e.target.closest&&e.target.closest('[data-tip]'); if(!el||e.target.closest('.scgrip')||document.body.classList.contains('scdrag')||(e.type==='focusin'&&!el.matches(':focus-visible'))) return hide();
     const b=box(), r=el.getBoundingClientRect(); b.textContent=SC_TIP[el.dataset.tip]||''; b.style.display='block';
     b.style.left=Math.max(8,Math.min(r.left,innerWidth-b.offsetWidth-8))+'px'; b.style.top=(r.bottom+6+b.offsetHeight>innerHeight?r.top-b.offsetHeight-6:r.bottom+6)+'px'; };
   for(const id of ['scView','scForm']){ const v=document.getElementById(id); v.addEventListener('mouseover',show); v.addEventListener('focusin',show); v.addEventListener('mouseleave',hide); v.addEventListener('focusout',hide); v.addEventListener('click',hide); v.addEventListener('scroll',hide,true); v.addEventListener('keydown',e=>{ if(e.key==='Escape') hide(); }); } }
@@ -3978,7 +3984,7 @@ function scRender(){
   if(!SC.loaded){ body.innerHTML='<div class="wdempty">Loading the succession plan…</div>'; return; }
   const rows=SC.shown=scFiltered(); $('#scNote').textContent=nf.format(rows.length)+' role'+(rows.length===1?'':'s');
   body.innerHTML=(SC.unpub?'<div class="wdempty" style="margin:0 0 12px;max-width:none;padding:12px;text-align:left">To start saving, click <b>Admin → Publish</b> once. This gives Superusers the key that protects succession plans.</div>':'')+
-   (rows.length?'<table class="wdtbl sctbl"><thead><tr>'+[['role','Role'],['loc','Loc'],['holder','Current holder'],['mgr','Manager'],['crit','Critical?'],['cov','Coverage'],['succ','Successors'],['cover','Emergency cover']].map(([k,t])=>'<th'+(k==='loc'?' class="c"':'')+' data-tip="'+k+'" tabindex="0">'+t+'</th>').join('')+'</tr></thead><tbody>'+
+   (rows.length?'<table class="wdtbl sctbl"><colgroup>'+SC_COLS.map(k=>'<col data-w="'+k+'">').join('')+'</colgroup><thead><tr>'+[['role','Role'],['loc','Loc'],['holder','Current holder'],['mgr','Manager'],['crit','Critical?'],['cov','Coverage'],['succ','Successors'],['cover','Emergency cover']].map(([k,t])=>'<th'+(k==='loc'?' class="c"':'')+' data-tip="'+k+'" tabindex="0">'+t+'<span class="scgrip" data-g="'+k+'" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Width of the '+t+' column" title="Drag to change the width. Double-click to reset all columns."></span></th>').join('')+'</tr></thead><tbody>'+
     rows.slice(0,SC.max).map(r=>{ const p=r.plan||{}, c=scCov(p), cov=p.cover&&SC.emp.get(p.cover);
       return '<tr data-id="1" data-k="'+esc(r.k)+'" tabindex="0"><td><b>'+esc(r.title)+'</b></td><td class="c">'+scLocTxt(r.loc)+'</td><td>'+scNames(r)+'</td><td>'+esc([...new Set(r.who.map(x=>x.mgr).filter(Boolean))].slice(0,2).join(', ')||'—')+'</td>'+
         '<td>'+(p.critical?'<span class="scstar on">Critical</span>':'<span class="sub">Not marked</span>')+'</td>'+
@@ -3988,8 +3994,26 @@ function scRender(){
       (rows.length>SC.max?'<button class="scmore">Show more ('+nf.format(rows.length-SC.max)+' left)</button>':'')
     :'<div class="wdempty">No roles match these filters.</div>');
   body.querySelectorAll('tr[data-k]').forEach(tr=>{ tr.onclick=()=>scOpen(tr.dataset.k); tr.onkeydown=e=>{ if(e.key==='Enter') scOpen(tr.dataset.k); }; });
+  scApplyW();
   const m=body.querySelector('.scmore'); if(m) m.onclick=()=>{ SC.max+=200; scRender(); };
 }
+
+/* ---- column widths: drag the line at the right of a heading; remembered in this browser ---- */
+const SC_COLS=['role','loc','holder','mgr','crit','cov','succ','cover'], SC_MINW=48, SC_WKEY='sc_colw';
+let SC_W=null; try{ const w=JSON.parse(localStorage.getItem(SC_WKEY)); if(w&&SC_COLS.every(k=>w[k]>=SC_MINW&&w[k]<=1500)) SC_W=w; }catch(e){}
+function scKeepW(){ try{ SC_W?localStorage.setItem(SC_WKEY,JSON.stringify(SC_W)):localStorage.removeItem(SC_WKEY); }catch(e){} }
+function scApplyW(){ const t=document.querySelector('#wdBodySc .sctbl'); if(!t) return; t.classList.toggle('fixed',!!SC_W);
+  t.style.width=SC_W?SC_COLS.reduce((a,k)=>a+SC_W[k],0)+'px':''; t.querySelectorAll('col').forEach(c=>c.style.width=SC_W?SC_W[c.dataset.w]+'px':''); }
+function scStartW(){ if(!SC_W){ SC_W={}; document.querySelectorAll('#wdBodySc .sctbl th').forEach((h,i)=>SC_W[SC_COLS[i]]=Math.max(SC_MINW,Math.round(h.getBoundingClientRect().width))); } }
+function scSetW(k,w){ SC_W[k]=Math.max(SC_MINW,Math.min(1500,Math.round(w))); scApplyW(); }
+{ const B=document.getElementById('wdBodySc'), grip=e=>e.target.closest&&e.target.closest('.scgrip');
+  B.addEventListener('pointerdown',e=>{ const g=grip(e); if(!g||e.button) return; e.preventDefault(); document.getElementById('scTip').style.display='none';
+    const k=g.dataset.g, x0=e.clientX; let w0=null; g.setPointerCapture(e.pointerId); g.classList.add('on'); document.body.classList.add('scdrag');
+    const mv=v=>{ if(w0===null){ if(Math.abs(v.clientX-x0)<3) return; scStartW(); w0=SC_W[k]; } scSetW(k,w0+v.clientX-x0); };
+    const up=()=>{ g.removeEventListener('pointermove',mv); g.removeEventListener('pointerup',up); g.removeEventListener('pointercancel',up); g.classList.remove('on'); document.body.classList.remove('scdrag'); if(w0!==null) scKeepW(); };
+    g.addEventListener('pointermove',mv); g.addEventListener('pointerup',up); g.addEventListener('pointercancel',up); });
+  B.addEventListener('dblclick',e=>{ if(grip(e)){ SC_W=null; scApplyW(); scKeepW(); } });
+  B.addEventListener('keydown',e=>{ const g=grip(e); if(!g||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')) return; e.preventDefault(); scStartW(); scSetW(g.dataset.g,SC_W[g.dataset.g]+(e.key==='ArrowRight'?16:-16)); scKeepW(); }); }
 
 /* ---- one role ---- */
 function scOpen(k){
@@ -4609,7 +4633,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-27.5';
+const APP_VERSION='2026-12-27.6';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
