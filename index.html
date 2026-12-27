@@ -552,10 +552,15 @@
   /* Succession Planning (Superusers only) */
   #scView{position:absolute;inset:0;flex-direction:column;background:#EEF2F8;overflow:hidden}
   #scStats{display:flex;gap:8px;flex-wrap:wrap}
-  #scStats .wdstat{background:var(--c);border:none;border-radius:0;box-shadow:none;padding:7px 14px;min-width:116px}
-  #scStats .wdstat b,#scStats .wdstat span{color:#fff}
-  #scStats .wdstat:hover{filter:brightness(.92)}
-  #scStats .wdstat.on{outline:3px solid #14284B;outline-offset:2px}
+  #scStats{gap:0;flex-wrap:nowrap;background:#F4F6F9;border:1px solid #C3CCDA}
+  #scStats .wdstat{background:none;border:none;border-right:1px solid #C3CCDA;border-radius:0;box-shadow:none;padding:7px 16px 6px;min-width:112px;border-bottom:2px solid transparent}
+  #scStats .wdstat:last-child{border-right:none}
+  #scStats .wdstat b{font-size:19px;font-weight:600;color:#14284B;font-variant-numeric:tabular-nums}
+  #scStats .wdstat span{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:500;color:#4A566B;white-space:nowrap}
+  #scStats .wdstat span::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
+  #scStats .wdstat:hover{background:#EAEEF4}
+  #scStats .wdstat.on{background:#fff;border-bottom-color:#14284B}
+  #scStats .wdstat.on span{color:#14284B;font-weight:700}
   .sctbl td{vertical-align:top;border:1px solid #C3CCDA}
   .sctbl th{border-right:1px solid #3A4D70}
   .sctbl td .sub{display:block}
@@ -4573,7 +4578,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-27.1';
+const APP_VERSION='2026-12-27.2';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
