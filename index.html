@@ -552,10 +552,9 @@
   /* Succession Planning (Superusers only) */
   #scView{position:absolute;inset:0;flex-direction:column;background:#EEF2F8;overflow:hidden}
   #scStats{display:flex;gap:8px;flex-wrap:wrap}
-  #scView .wdbar{background:#A31F2F;border-bottom-color:#A31F2F}
-  #scView .wdbar #scNote{color:#fff}
-  #scView .wdbar .wdxls{background:#fff;border-color:#fff;color:#1D6F42}
-  #scView .wdbar .scimp{border-color:#fff}
+  #scView .wdbar{background:#D3DDEA;border-bottom-color:#B9C6D8}
+  #scView .wdbar #scNote{color:#2B3445}
+  #scView .wdbar .wdxls{background:#fff;border-color:#1D6F42;color:#1D6F42}
   #scView .wdbar .wdxls:hover,#scView .wdbar .scimp:hover{background:#EAEEF4}
   #scTip{position:fixed;z-index:262000;display:none;max-width:290px;padding:9px 12px;background:#14284B;color:#fff;font-size:12.5px;line-height:1.45;border-radius:4px;white-space:pre-line;pointer-events:none}
   #scView th[data-tip]{cursor:help}
@@ -4610,7 +4609,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-27.4';
+const APP_VERSION='2026-12-27.5';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
