@@ -549,6 +549,48 @@
   .wkdt .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:700;color:#fff}
   .ffoot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid #DCE3EE}
   .ffoot button:not(.primary){font:inherit;font-weight:600;border:1px solid #C5D0E0;background:#fff;border-radius:6px;padding:9px 16px;cursor:pointer}
+  /* Succession Planning (Superusers only) */
+  #scView{position:absolute;inset:0;flex-direction:column;background:#EEF2F8;overflow:hidden}
+  #scStats{display:flex;gap:8px;flex-wrap:wrap}
+  #scStats .wdstat{background:var(--c);border:none;border-radius:0;box-shadow:none;padding:7px 14px;min-width:116px}
+  #scStats .wdstat b,#scStats .wdstat span{color:#fff}
+  #scStats .wdstat:hover{filter:brightness(.92)}
+  #scStats .wdstat.on{outline:3px solid #14284B;outline-offset:2px}
+  .sctbl td{vertical-align:top;border:1px solid #C3CCDA}
+  .sctbl th{border-right:1px solid #3A4D70}
+  .sctbl td .sub{display:block}
+  .sctbl tr[data-k]:focus{outline:2px solid #118DFF;outline-offset:-2px}
+  .scstar{font:inherit;font-size:12px;font-weight:700;padding:3px 10px;border:1px solid #C5D0E0;border-radius:12px;background:#fff;color:#5A6478;cursor:pointer;white-space:nowrap}
+  .scstar.on{background:#14284B;border-color:#14284B;color:#fff}
+  .scsucc{display:flex;gap:6px;align-items:baseline;margin-bottom:3px}
+  .scsucc i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
+  .scgone{color:#B3261E;font-weight:700}
+  .scmore{display:block;margin:12px auto;font:inherit;font-weight:700;padding:8px 18px;border:1px solid #1F4E8C;border-radius:6px;background:#fff;color:#1F4E8C;cursor:pointer}
+  .scard{width:min(1080px,97vw);height:min(800px,94vh);display:flex;flex-direction:column}
+  .scgrid{flex:1;min-height:0;display:grid;grid-template-columns:310px 1fr}
+  .schold{background:#fff;border:1px solid #DCE3EE;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:13px}
+  .schold .sub{display:block}
+  .scadd{display:flex;align-items:center;gap:8px}
+  .scadd div{flex:1;min-width:0}
+  .scadd button,.scrow .scrm{font:inherit;font-size:12px;font-weight:700;padding:4px 10px;border:1px solid #1F4E8C;border-radius:5px;background:#fff;color:#1F4E8C;cursor:pointer}
+  .scadd button:disabled{opacity:.5;cursor:default}
+  .scrow{border:1px solid #DCE3EE;border-left:4px solid var(--c);border-radius:8px;padding:10px 12px;margin-bottom:8px}
+  .scrow .top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .scrow .top div{flex:1;min-width:0;font-size:13.5px}
+  .scrow .top select{width:auto!important}
+  .scrow .scrm{color:#B3261E;border-color:#E9C3C0}
+  .scrow label{margin:0}
+  .scexp{margin-top:10px;border-top:1px solid #DCE3EE;padding-top:8px}
+  .scexp summary{cursor:pointer;font-size:12.5px;font-weight:700;color:#1F4E8C}
+  .scexp summary span{font-weight:500;color:#5A6478}
+  .scexp .grid2{margin-top:10px}
+  .scexp label{margin-bottom:10px}
+  .scimp{font:inherit;font-size:13px;font-weight:700;padding:7px 12px;border:1px solid #1F4E8C;border-radius:6px;background:#fff;color:#1F4E8C;cursor:pointer}
+  .scmain h4{margin:16px 0 8px;font-size:14px;color:#14284B}
+  .scmain h4:first-child{margin-top:0}
+  .scmain label.sccrit{flex-direction:row;align-items:center;gap:8px;font-size:14px}
+  .schint{font-size:12px;color:#5A6478;margin:0 0 10px;line-height:1.4}
+  @media(max-width:760px){.scgrid{grid-template-columns:1fr;overflow:auto}.scgrid>*{overflow:visible!important}}
 </style>
 </head>
 <body>
@@ -583,6 +625,40 @@
     <span id="wdNote" class="sub"></span>
   </div>
   <div id="wdBody"></div>
+</div>
+<div id="scView" style="display:none">
+  <div class="wdhdr"><div class="wdtitle"><b>SUCCESSION</b> <span>PLANNING</span></div>
+    <div class="wdsub">Critical roles, successors<br><b>and emergency cover</b></div>
+    <div class="wddash"><span>Dashboard</span><select class="dashSel" aria-label="Select dashboard"></select></div></div>
+  <div class="wdbar">
+    <div id="scStats"></div>
+    <span class="wdsp"></span>
+    <select id="scShow" aria-label="Which roles to show"><option value="lead">Leadership titles</option><option value="all">All roles</option><option value="one">Roles with one person</option><option value="vac">Planned roles now vacant</option></select>
+    <select id="scLoc" aria-label="Location"></select>
+    <input id="scQ" placeholder="Search role, employee, manager" aria-label="Search">
+    <button id="scImpBtn" class="scimp" title="Load experience from an Excel or CSV file">⬆ Import experience</button>
+    <button id="scExport" class="wdxls" title="Download the roles shown below as an Excel file">⬇ Excel</button>
+    <span id="scNote" class="sub"></span>
+  </div>
+  <div id="wdBodySc" style="flex:1;overflow:auto;padding:12px 16px"></div>
+</div>
+</div>
+<!-- Succession Planning: one role -->
+<div id="scForm" class="wdmodal" style="display:none"><div class="fcard scard" role="dialog" aria-modal="true" aria-labelledby="scTitle">
+  <div class="fhead"><span id="scTitle"></span><button id="scClose" class="wdx" title="Close" aria-label="Close">✕</button></div>
+  <div class="scgrid"><div class="wdside" id="scSide"></div><div class="wdmain scmain" id="scMain"></div></div>
+  <div class="ffoot"><span id="scMsg" class="msg" style="margin:auto auto auto 0"></span><button id="scCancel">Cancel</button><button id="scSaveBtn" class="primary">Save</button></div>
+</div></div>
+<datalist id="scPeople"></datalist>
+<div id="scImp" class="wdmodal" style="display:none"><div class="fcard" role="dialog" aria-modal="true" aria-labelledby="scImpT" style="width:min(600px,96vw)">
+  <div class="fhead"><span id="scImpT">Import experience</span></div>
+  <div class="fbody">
+    <p class="schint">Use one row per employee. People are matched by <b>Employee No.</b>, never by name. Blank cells leave what is already saved.</p>
+    <button id="scTpl" class="scimp">⬇ Download template</button>
+    <label style="margin-top:14px">Completed file (Excel or CSV)<input type="file" id="scFile" accept=".xlsx,.xls,.csv"></label>
+    <div id="scImpMsg" class="msg" role="status"></div>
+  </div>
+  <div class="ffoot"><button id="scImpX">Cancel</button><button id="scImpGo" class="primary" disabled>Import</button></div>
 </div></div>
 <!-- Weekly report for Corrective Actions Admins (same report as Admin → Weekly report) -->
 <div id="wkOverlay" class="wdmodal" style="display:none"><div class="fcard" style="width:min(1180px,97vw);max-height:94vh;display:flex;flex-direction:column">
@@ -1636,6 +1712,7 @@ const fmtWhen=(u,time)=>u?new Date(u).toLocaleString('en-US',time?{month:'short'
 function renderMeta(){
   const el=document.getElementById('meta');
   if(VIEW==='wd'){ el.textContent='Workday · HR document tasks'; return; }
+  if(VIEW==='sc'){ el.textContent='Active employees from the training data'; return; }
   if(VIEW==='ca') el.textContent='Employee relations documents'+(CA.updated?' · updated '+fmtWhen(CA.updated,true):'')+' · '+nf.format(CA.n)+' actions';
   else el.textContent=(TD_META.src||'')+(TD_META.updated?' · updated '+fmtWhen(TD_META.updated):'')+' · '+nf.format(TD_META.n)+' rows';
 }
@@ -1658,8 +1735,8 @@ function migrateRoles(){
 }
 function startSession(payload,keyRaw,salt,man){
   SESSION={email:payload.profile.email,profile:payload.profile,keyRaw,salt,manifest:man,wd:payload.wd||null,caPeople:payload.ca&&payload.ca.people||null,caLock:payload.ca&&payload.ca.lock||null,emailOnly:!!payload.profile.emailOnly};
-  setPrograms(payload.programs);
-  ADMIN=payload.profile.role==='admin'?{raw:payload.data,users:payload.users||[],source:payload.source,updated:payload.updated,dirty:false,caDocs:payload.caDocs||null,people:payload.people||null,docKey:payload.docKey||null,caUpdated:payload.caUpdated||null,docRepo:payload.docRepo||null,mail:payload.mail||null,caSource:payload.caSource||null,groups:payload.groups||[],wdRepo:payload.wdRepo||null,wdVaultKey:payload.wdVaultKey||null,rolesV2:!!payload.rolesV2}:null;
+  setPrograms(payload.programs); SC.unpub=false; SC.loaded=false; SC.plan={}; SC.people={};
+  ADMIN=payload.profile.role==='admin'?{raw:payload.data,users:payload.users||[],source:payload.source,updated:payload.updated,dirty:false,caDocs:payload.caDocs||null,people:payload.people||null,docKey:payload.docKey||null,caUpdated:payload.caUpdated||null,docRepo:payload.docRepo||null,mail:payload.mail||null,caSource:payload.caSource||null,groups:payload.groups||[],wdRepo:payload.wdRepo||null,wdVaultKey:payload.wdVaultKey||null,succKey:payload.succKey||null,rolesV2:!!payload.rolesV2}:null;
   M=buildModel(payload.data); setDefaults(); update(); setMeta(payload.source,M.n,payload.updated);
   const p=payload.profile;
   document.getElementById('who').textContent=(p.name?p.name+' · ':'')+p.email+(p.role==='admin'?' (Superuser)':p.emailOnly?' (Go1)':'');
@@ -3138,13 +3215,14 @@ async function publish(cfg){
   const files={}; const LK_MASTER=ADMIN.docKey?b64d(ADMIN.docKey):null;
   for(const g of (ADMIN.groups||[])) syncGroup(g);
   if(ADMIN.wdRepo) wdEnsureKeys();
+  await scKeepKey();
   plog('Encrypting data for '+ADMIN.users.length+' user(s)…'); const keepU=[], keepW=[];
   for(const u of ADMIN.users){
     const h=await sha256hex(u.email);
     const payload={profile:{email:u.email,name:u.name||'',role:u.role,perms:u.perms},updated:ADMIN.updated,source:ADMIN.source,
                    programs:PROGRAMS,
                    data:u.role==='admin'?ADMIN.raw:(u.perms&&u.perms.td===false?emptyRaw():admOf(u.perms).td?ADMIN.raw:subsetRaw(ADMIN.raw,u.perms))};
-    if(u.role==='admin'){ payload.users=ADMIN.users; payload.groups=ADMIN.groups||[]; payload.caDocs=ADMIN.caDocs; payload.people=ADMIN.people; payload.caUpdated=ADMIN.caUpdated; payload.docRepo=ADMIN.docRepo||null; payload.docKey=ADMIN.docKey||null; payload.mail=ADMIN.mail||null; payload.caSource=ADMIN.caSource||null; payload.wdRepo=ADMIN.wdRepo||null; payload.wdVaultKey=ADMIN.wdVaultKey||null; payload.rolesV2=!!ADMIN.rolesV2; }
+    if(u.role==='admin'){ payload.users=ADMIN.users; payload.groups=ADMIN.groups||[]; payload.caDocs=ADMIN.caDocs; payload.people=ADMIN.people; payload.caUpdated=ADMIN.caUpdated; payload.docRepo=ADMIN.docRepo||null; payload.docKey=ADMIN.docKey||null; payload.mail=ADMIN.mail||null; payload.caSource=ADMIN.caSource||null; payload.wdRepo=ADMIN.wdRepo||null; payload.wdVaultKey=ADMIN.wdVaultKey||null; payload.succKey=ADMIN.succKey||null; payload.rolesV2=!!ADMIN.rolesV2; }
     else if(u.perms&&u.perms.ca){ const cp=admOf(u.perms).ca?null:u.perms;   // Corrective Actions Admin: every location
       payload.ca={rows:caSubset(caDerive(ADMIN.caDocs,ADMIN.people),cp),files:caFiles(ADMIN.caDocs,ADMIN.people,cp),updated:ADMIN.caUpdated,repo:ADMIN.docRepo||null,
                   people:peopleSubset(ADMIN.people,cp),generated:(ADMIN.caSource&&ADMIN.caSource.generated)||null,admin:!!admOf(u.perms).ca};
@@ -3205,7 +3283,7 @@ async function publish(cfg){
   // keep my own session valid if I changed my own password
   const me=ADMIN.users.find(x=>x.email===SESSION.email);
   if(me&&me.key){ SESSION.keyRaw=b64d(me.key); try{sessionStorage.setItem('td_sess',JSON.stringify({email:me.email,key:me.key}));}catch(e){} }
-  WD_UNPUBLISHED.clear();
+  WD_UNPUBLISHED.clear(); SC.unpub=false; if(VIEW==='sc') scLoad();
   plog('Published ✓  Users will see the changes within about a minute (next sign-in or page refresh).','ok');
 }
 window.addEventListener('beforeunload',e=>{ if(ADMIN&&ADMIN.dirty){e.preventDefault();e.returnValue='';} });
@@ -3309,7 +3387,7 @@ const caAbb=s=>s==='Active'?'A':s==='Account Closed'?'T':'';
 
 /* People lookup built from ALL rows of the training export (before the Active-only filter) */
 function buildPeople(rows){
-  const g=new Map(), stat=new Map();
+  const g=new Map(), stat=new Map(), mgrOf=new Map();   // mgrOf: manager by employee number (names can repeat)
   const maxS=(a,b)=>{ if(b===null||b===undefined||b==='') return a; b=String(b); if(a===null||a===undefined) return b; return b.toLowerCase()>a.toLowerCase()?b:a; };
   const toInt=v=>{ if(v===null||v===undefined||v==='') return null; const n=Number(String(v).replace(/,/g,'').trim()); return isFinite(n)?Math.round(n):null; };
   const maxN=(a,b)=>b===null?a:(a===null||b>a?b:a);
@@ -3324,11 +3402,12 @@ function buildPeople(rows){
     p.mgr=maxS(p.mgr,r[cM]); p.job=maxS(p.job,r[cJ]);
     p.loc=maxN(p.loc,toInt(r[cLo])); p.jc=maxN(p.jc,toInt(r[cJc]));
     const e=toInt(r[cE]); p.emp=maxN(p.emp,e);
-    if(e!==null){ let s=stat.get(e); if(!s){s=new Set();stat.set(e,s);} const cs=String(r[cS]??'').trim(); if(cs) s.add(cs); }
+    if(e!==null){ mgrOf.set(e,maxS(mgrOf.get(e)??null,r[cM])); let s=stat.get(e); if(!s){s=new Set();stat.set(e,s);} const cs=String(r[cS]??'').trim(); if(cs) s.add(cs); }
   }
   const P={n:[],mgr:[],loc:[],job:[],jc:[],emp:[],st:[]};
   for(const [name,p] of g){ P.n.push(name); P.mgr.push(p.mgr||''); P.loc.push(p.loc??-1); P.job.push(p.job||''); P.jc.push(p.jc??-1); P.emp.push(p.emp??-1);
     const s=p.emp!==null?stat.get(p.emp):null; P.st.push(s&&s.size===1?[...s][0]:''); }
+  P.me=[...mgrOf.keys()]; P.mm=P.me.map(e=>mgrOf.get(e)||'');
   return P;
 }
 /* docs = {roots:[...], f:[subfolder path "A/B"], n:[file name], m:[day], r:[root idx]} -> action rows */
@@ -3426,7 +3505,8 @@ function caFiles(docs,people,perms){
   return out;
 }
 function peopleSubset(P,perms){   // employee lookup limited to the user's locations (used to place new documents)
-  if(!P) return null; if(!perms||!perms.locs||!perms.locs.length) return P;
+  if(!P) return null; { const {me,mm,...rest}=P; P=rest; }   // me/mm: managers by employee number, Superusers only
+  if(!perms||!perms.locs||!perms.locs.length) return P;
   const L=new Set(perms.locs), out={}; for(const k in P) out[k]=[];
   for(let i=0;i<P.n.length;i++) if(L.has(P.loc[i])) for(const k in P) out[k].push(P[k][i]);
   return out;
@@ -3740,6 +3820,261 @@ function caSetRows(rows,updated){
 function caDefaults(){ S2.emp.clear(); S2.loc.clear(); S2.type.clear(); S2.dTo=null; S2.dFrom=(CA.n&&CA_DEFAULT_START<=CA.dMax)?Math.max(CA_DEFAULT_START,CA.dMin):null; X2.src=null; X2.keys.clear(); }
 function caClear(){ S2.emp.clear(); S2.loc.clear(); S2.type.clear(); S2.dFrom=S2.dTo=null; X2.src=null; X2.keys.clear(); }
 
+/* =====================================================================
+   SUCCESSION PLANNING (Superusers only)
+   Roles, holders, managers and training come from the training data already loaded at sign-in.
+   What people type (critical roles, successors, cover, notes) is saved in the private Workday repository as
+   succession/plan.json, ENCRYPTED with its own key (ADMIN.succKey) that only Superusers receive.
+   Workday users and Workday Admins share the repository key but never get succKey, so they cannot read it.
+   ===================================================================== */
+const SC_PATH='succession/plan.json';
+const SC_LEAD=/\b(president|vp|chief|director|dean|manager|supervisor|head|controller)\b/i;
+const SC_READY={now:['Ready now','#2E9E5B'],y12:['1–2 years','#C98A00'],y3:['3+ years','#8E5BB5']};
+const SC_COV={none:['No successor','#C0392B'],dev:['In development','#C98A00'],ok:['Ready now','#2E9E5B']};
+let SC={plan:{},people:{},loaded:false,loading:false,err:'',roles:[],emp:new Map(),src:null,filt:{cov:'',show:'lead',loc:'',q:''},max:200,edit:null,unpub:false};
+/* experience: one record per employee number, shared by every role the person is named for */
+const SC_EXP=[['years','Years in leadership',{type:'number',min:0,max:60,step:'any'}],['reloc','Willing to relocate',{opts:['Yes','Maybe','No']}],['roles','Previous roles',{wide:1,ph:'Title, organization, years'}],
+  ['edu','Education',{ph:'Degree and field'}],['lic','Licenses and certifications',{ph:'Name and expiration date'}],['career','Career interests',{wide:1,ph:'Roles or areas the person wants to grow into'}],
+  ['source','Source',{opts:['Employee form','HR record','Manager','Résumé']}],['asof','Information as of',{type:'date'}]];
+const scExpOn=x=>!!x&&SC_EXP.some(([k])=>String(x[k]??'').trim());
+const scExpSum=x=>!scExpOn(x)?'not entered':[x.years!==''&&x.years!=null?x.years+' yr'+(+x.years===1?'':'s')+' in leadership':'',x.edu,x.reloc?'relocate: '+x.reloc.toLowerCase():'',(x.source||'')+(x.asof?(x.source?', ':'as of ')+scDay(x.asof):'')].filter(Boolean).join(' · ')||'entered';
+const scDay=v=>{ const m=String(v||'').match(/^(\d{4})-(\d\d)-(\d\d)$/); return m?+m[2]+'/'+ +m[3]+'/'+m[1]:v||''; };
+const scCanSee=p=>!!p&&p.role==='admin';
+const scKeyOf=(title,loc)=>loc+'|'+String(title).trim().toLowerCase();
+const scNorm=s=>{ s=String(s||'').trim(); const m=s.match(/^([^,]+),\s*(.+)$/); return (m?m[2]+' '+m[1]:s).replace(/\s+/g,' ').toLowerCase(); };   // "Last, First" -> "first last"
+
+/* one record per active employee: latest job title/location, manager (by employee number), training totals */
+function scBuild(){
+  if(SC.src===M) return; SC.src=M;
+  const E=new Map(), last=new Map();
+  for(let i=0;i<M.n;i++){ const e=M.empNo[i]; if(e<0) continue;
+    let p=E.get(e); if(!p){ p={emp:e,name:'',title:'',loc:-1,mgr:'',done:0,total:0,lastDone:-1}; E.set(e,p); last.set(e,-2); }
+    if(M.enroll[i]>last.get(e)){ last.set(e,M.enroll[i]); p.name=(M.names[M.name[i]]||'').trim(); if(M.jobTitle[i]>=0) p.title=M.jobTitles[M.jobTitle[i]]; if(M.loc[i]>=0) p.loc=M.loc[i]; }
+    p.total++; if(M.status[i]>=0&&M.statuses[M.status[i]]==='completed'){ p.done++; if(M.complete[i]>p.lastDone) p.lastDone=M.complete[i]; } }
+  const P=ADMIN&&ADMIN.people;
+  if(P){ if(P.me) P.me.forEach((e,i)=>{ const p=E.get(e); if(p) p.mgr=P.mm[i]; });
+         else P.n.forEach((n,i)=>{ const p=E.get(P.emp[i]); if(p&&p.name.toLowerCase()===n.trim()) p.mgr=P.mgr[i]; }); }   // data loaded before this page existed
+  const R=new Map();
+  for(const p of E.values()){ if(!p.title) continue; const k=scKeyOf(p.title,p.loc); if(!R.has(k)) R.set(k,{k,title:p.title,loc:p.loc,who:[]}); R.get(k).who.push(p); }
+  SC.emp=E; SC.holders=R;
+  const L=[...E.values()].filter(p=>p.name).sort((a,b)=>a.name.localeCompare(b.name)); SC.byLabel=new Map(L.map(p=>[scLabel(p),p.emp]));
+  $('#scPeople').innerHTML=L.map(p=>'<option value="'+esc(scLabel(p))+'">').join('');
+  const locs=[...new Set(L.map(p=>p.loc))].filter(v=>v>=0).sort((a,b)=>a-b);
+  $('#scLoc').innerHTML='<option value="">All locations</option>'+locs.map(l=>'<option value="'+l+'">Location '+l+'</option>').join(''); $('#scLoc').value=SC.filt.loc;
+}
+const scLabel=p=>p.name+' · '+(p.title||'No title')+' · Loc '+(p.loc<0?'?':p.loc)+' · #'+p.emp;
+const scLocTxt=l=>l<0?'—':l;
+const scTrain=p=>p.done+' of '+p.total+' modules completed'+(p.lastDone>=0?', last '+fmtDate(p.lastDone):'');
+function scRoles(){   // roles from the data + planned roles nobody holds any more
+  const out=[...SC.holders.values()].map(r=>({...r,plan:SC.plan[r.k]||null}));
+  for(const [k,p] of Object.entries(SC.plan)) if(!SC.holders.has(k)) out.push({k,title:p.title,loc:p.loc,who:[],plan:p});
+  return out;
+}
+function scCov(p){ if(!p||!p.critical) return ''; const L=(p.succ||[]).filter(s=>SC.emp.has(s.emp)); return !L.length?'none':L.some(s=>s.ready==='now')?'ok':'dev'; }
+const scOthers=(emp,k)=>Object.entries(SC.plan).filter(([x,p])=>x!==k&&(p.succ||[]).some(s=>s.emp===emp)).length;
+
+/* ---- encrypted storage ---- */
+async function scEnsureKey(){   // first use only: never make a second key when a plan is already saved with another one
+  if(!ADMIN||ADMIN.succKey) return;
+  if(await wdGetFile(SC_PATH)) throw new Error('A succession plan is already saved, but your sign-in does not have its key yet. Click Refresh at the top. If that does not help, ask another Superuser to publish.');
+  ADMIN.succKey=b64e(crypto.getRandomValues(new Uint8Array(32))); SC.unpub=true; markDirty();
+}
+async function scKeepKey(){   // before publishing: keep the key that is already published, so an older open session cannot replace or drop it
+  const b=await fetchBundle(SESSION.email,await getManifest()); if(!b) return;
+  let p; try{ p=await decryptBundle(b,SESSION.keyRaw); }catch(e){ return; }
+  if(p.succKey) ADMIN.succKey=p.succKey;
+}
+async function scRead(){ const f=await wdGetFile(SC_PATH); if(!f) return {roles:{},people:{},sha:null};
+  let d; try{ d=await wdDec(f.txt,ADMIN.succKey); }catch(e){ throw new Error('The succession plan could not be unlocked with your key. Sign out and back in; if it continues, another Superuser needs to publish.'); }
+  return {roles:d.roles||{},people:d.people||{},sha:f.sha}; }
+async function scLoad(){
+  if(!WD.repo||!WD.repo.token){ SC.err='Succession plans are saved in the private Workday repository, which is not connected yet. Connect it in Admin → Data → Workday repository.'; scRender(); return; }
+  if(SC.loading) return; SC.loading=true;
+  try{ await scEnsureKey(); if(!SC.unpub){ const x=await scRead(); SC.plan=x.roles; SC.people=x.people; } SC.loaded=true; SC.err=''; }catch(e){ SC.err=e.message; }
+  finally{ SC.loading=false; scRender(); }
+}
+async function scWrite(apply){   // apply(roles, people) runs on the newest copy, again if someone else saved first
+  if(SC.unpub) throw new Error('Click Publish once (Admin → Publish) to finish setting up this page, then save again.');
+  for(let t=0;t<5;t++){
+    const {roles,people,sha}=await scRead();
+    try{ apply(roles,people); }catch(e){ const x=await scRead(); SC.plan=x.roles; SC.people=x.people; throw e; }
+    const body={message:'Update succession plan',content:b64uEnc(await wdEnc({version:2,roles,people},ADMIN.succKey)),branch:WD.repo.branch||'main'}; if(sha) body.sha=sha;
+    const r=await wdApi('/contents/'+SC_PATH,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(r.ok){ SC.plan=roles; SC.people=people; return; }
+    if(r.status===409||r.status===422){ await new Promise(z=>setTimeout(z,300+Math.random()*500)); continue; }
+    throw new Error('Could not save (GitHub '+r.status+'). Your changes are still here; try again.');
+  }
+  throw new Error('Could not save because the plan kept changing. Your changes are still here; try again.');
+}
+const scStamp=o=>({...o,updatedAt:new Date().toISOString(),updatedBy:SESSION.email});
+const scSave=(k,entry,exp)=>scWrite((roles,people)=>{   // one role + the experience changed on that form
+  const base=SC.edit.base, xb=SC.edit.xbase, moved=w=>new Error('Someone else changed '+w+' after you opened it. Close it and open it again to see their changes.');
+  if((roles[k]&&roles[k].updatedAt||'')!==base) throw moved('this role');
+  for(const e in exp) if((people[e]&&people[e].updatedAt||'')!==(xb[e]||'')) throw moved((SC.emp.get(+e)||{name:'this person'}).name+"'s experience");
+  if(entry) roles[k]=scStamp(entry); else delete roles[k];
+  for(const e in exp) if(scExpOn(exp[e])) people[e]=scStamp(exp[e]); else delete people[e];
+});
+
+/* ---- list ---- */
+function scShow(on){
+  $('#scView').style.display=on?'flex':'none'; if(!on) return;
+  WD.repo=wdRepoFor(); scBuild(); scRender(); scLoad();
+}
+function scFiltered(){
+  const f=SC.filt,q=f.q.trim().toLowerCase();
+  return scRoles().filter(r=>{ const c=scCov(r.plan), crit=!!(r.plan&&r.plan.critical);
+    if(f.loc!==''&&String(r.loc)!==f.loc) return false;
+    if(f.cov) { if(f.cov==='crit'?!crit:c!==f.cov) return false; }
+    else if(f.show==='lead'&&!SC_LEAD.test(r.title)&&!crit) return false;
+    else if(f.show==='one'&&r.who.length!==1) return false;
+    else if(f.show==='vac'&&r.who.length) return false;
+    return !q||[r.title,...r.who.flatMap(p=>[p.name,p.mgr]),...((r.plan&&r.plan.succ)||[]).map(s=>s.name)].join(' ').toLowerCase().includes(q);
+  }).sort((a,b)=>(!!(b.plan&&b.plan.critical)-!!(a.plan&&a.plan.critical))||a.title.localeCompare(b.title)||a.loc-b.loc);
+}
+const scNames=r=>r.who.length?r.who.slice(0,3).map(p=>esc(p.name)).join('<br>')+(r.who.length>3?'<span class="sub">and '+(r.who.length-3)+' more</span>':''):'<span class="scgone">Vacant</span>';
+function scRender(){
+  if($('#scView').style.display==='none') return;
+  const body=$('#wdBodySc'), all=scRoles().filter(r=>SC.filt.loc===''||String(r.loc)===SC.filt.loc), n=c=>all.filter(r=>c==='crit'?r.plan&&r.plan.critical:scCov(r.plan)===c).length;
+  $('#scStats').innerHTML=[['crit','Critical roles','#1F4E8C'],['none','No successor',SC_COV.none[1]],['dev','In development','#9A6700'],['ok','Ready now','#1F7A43']].map(([k,t,c])=>'<button class="wdstat'+(SC.filt.cov===k?' on':'')+'" aria-pressed="'+(SC.filt.cov===k)+'" data-c="'+k+'" style="--c:'+c+'"><b>'+(SC.loaded?n(k):'–')+'</b><span>'+t+'</span></button>').join('');
+  $('#scStats').querySelectorAll('button').forEach(b=>b.onclick=()=>{ SC.filt.cov=SC.filt.cov===b.dataset.c?'':b.dataset.c; SC.max=200; scRender(); });
+  $('#scShow').disabled=!!SC.filt.cov;
+  if(SC.err){ body.innerHTML='<div class="wdempty bad">'+esc(SC.err)+'</div>'; $('#scNote').textContent=''; return; }
+  if(!SC.loaded){ body.innerHTML='<div class="wdempty">Loading the succession plan…</div>'; return; }
+  const rows=SC.shown=scFiltered(); $('#scNote').textContent=nf.format(rows.length)+' role'+(rows.length===1?'':'s');
+  body.innerHTML=(SC.unpub?'<div class="wdempty" style="margin:0 0 12px;max-width:none;padding:12px;text-align:left">To start saving, click <b>Admin → Publish</b> once. This gives Superusers the key that protects succession plans.</div>':'')+
+   (rows.length?'<table class="wdtbl sctbl"><thead><tr><th>Role</th><th class="c">Loc</th><th>Current holder</th><th>Manager</th><th>Critical?</th><th>Coverage</th><th>Successors</th><th>Emergency cover</th></tr></thead><tbody>'+
+    rows.slice(0,SC.max).map(r=>{ const p=r.plan||{}, c=scCov(p), cov=p.cover&&SC.emp.get(p.cover);
+      return '<tr data-id="1" data-k="'+esc(r.k)+'" tabindex="0"><td><b>'+esc(r.title)+'</b></td><td class="c">'+scLocTxt(r.loc)+'</td><td>'+scNames(r)+'</td><td>'+esc([...new Set(r.who.map(x=>x.mgr).filter(Boolean))].slice(0,2).join(', ')||'—')+'</td>'+
+        '<td>'+(p.critical?'<span class="scstar on">Critical</span>':'<span class="sub">Not marked</span>')+'</td>'+
+        '<td>'+(c?'<span class="wdpill" style="color:'+SC_COV[c][1]+';background:'+SC_COV[c][1]+'1F">'+SC_COV[c][0]+'</span>':'')+'</td>'+
+        '<td>'+(p.succ||[]).map(s=>'<div class="scsucc" style="--c:'+SC_READY[s.ready][1]+'"><i></i><span>'+esc(s.name)+' <span class="'+(SC.emp.has(s.emp)?'sub':'scgone')+'" style="display:inline">'+(SC.emp.has(s.emp)?SC_READY[s.ready][0]:'no longer active')+'</span></span></div>').join('')+'</td>'+
+        '<td>'+(p.cover?esc(cov?cov.name:p.coverName)+(cov?'':' <span class="scgone">no longer active</span>'):'')+'</td></tr>'; }).join('')+'</tbody></table>'+
+      (rows.length>SC.max?'<button class="scmore">Show more ('+nf.format(rows.length-SC.max)+' left)</button>':'')
+    :'<div class="wdempty">No roles match these filters.</div>');
+  body.querySelectorAll('tr[data-k]').forEach(tr=>{ tr.onclick=()=>scOpen(tr.dataset.k); tr.onkeydown=e=>{ if(e.key==='Enter') scOpen(tr.dataset.k); }; });
+  const m=body.querySelector('.scmore'); if(m) m.onclick=()=>{ SC.max+=200; scRender(); };
+}
+
+/* ---- one role ---- */
+function scOpen(k){
+  const r=scRoles().find(x=>x.k===k); if(!r) return; const p=r.plan||{};
+  SC.edit={r,base:p.updatedAt||'',d:{critical:!!p.critical,why:p.why||'',risk:p.risk||'',when:p.when||'',cover:p.cover||null,coverName:p.coverName||'',succ:(p.succ||[]).map(s=>({...s})),notes:p.notes||''}};
+  SC.edit.was=JSON.stringify(SC.edit.d); SC.edit.x={}; SC.edit.xbase={}; SC.edit.open=new Set();
+  $('#scTitle').textContent=r.title+' · Location '+scLocTxt(r.loc); $('#scMsg').textContent=''; $('#scMsg').className='msg';
+  scForm(); $('#scForm').style.display='flex'; $('#scCrit').focus();
+}
+function scSide(){
+  const {r,d}=SC.edit, hold=new Set(r.who.map(p=>p.emp)), names=new Set(r.who.map(p=>scNorm(p.name)));
+  const reports=[...SC.emp.values()].filter(p=>p.mgr&&names.has(scNorm(p.mgr))&&!hold.has(p.emp)).sort((a,b)=>a.name.localeCompare(b.name));
+  const peers=[...SC.emp.values()].filter(p=>p.title.toLowerCase()===r.title.toLowerCase()&&p.loc!==r.loc).sort((a,b)=>a.loc-b.loc);
+  const card=p=>'<div class="schold scadd"><div><b>'+esc(p.name)+'</b><span class="sub">'+esc(p.title||'')+' · Loc '+scLocTxt(p.loc)+'</span></div><button data-add="'+p.emp+'"'+(d.succ.some(s=>s.emp===p.emp)?' disabled>Added':'>Add')+'</button></div>';
+  const more=(L)=>L.slice(0,8).map(card).join('')+(L.length>8?'<p class="schint">'+(L.length-8)+' more; search by name on the right.</p>':'');
+  $('#scSide').innerHTML='<h4 style="margin-top:0">Current holder'+(r.who.length===1?'':'s ('+r.who.length+')')+'</h4>'+(r.who.slice(0,8).map(p=>'<div class="schold"><b>'+esc(p.name)+'</b><span class="sub">Manager: '+esc(p.mgr||'not in the data')+'</span><span class="sub">'+scTrain(p)+'</span></div>').join('')||'<div class="schold scgone">Vacant</div>')+
+    (reports.length?'<h4>Their direct reports</h4>'+more(reports):'')+(peers.length?'<h4>Same role elsewhere</h4>'+more(peers):'')+
+    '<p class="schint">These lists come from reporting lines and job titles only. They are not an assessment of anyone.</p>';
+  $('#scSide').querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>scAdd(+b.dataset.add));
+}
+function scForm(){
+  const {r,d}=SC.edit, cov=d.cover&&SC.emp.get(d.cover), risk=[['','Not set'],['Low','Low'],['Medium','Medium'],['High','High']];
+  scSide();
+  $('#scMain').innerHTML='<h4>Role</h4><label class="sccrit"><input type="checkbox" id="scCrit"'+(d.critical?' checked':'')+'> This is a critical role</label>'+
+    '<label>Why it matters<input id="scWhy" maxlength="300" value="'+esc(d.why)+'" placeholder="What stops or slips if this role is empty?"></label>'+
+    '<div class="grid2"><label>Vacancy risk<select id="scRisk">'+risk.map(([v,t])=>'<option value="'+v+'"'+(d.risk===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Known vacancy date (optional)<input type="date" id="scWhen" value="'+esc(d.when)+'"></label></div>'+
+    '<label>Emergency cover<input id="scCover" list="scPeople" autocomplete="off" value="'+esc(cov?scLabel(cov):d.coverName)+'" placeholder="Who steps in tomorrow if needed?"></label>'+
+    '<h4>Successors</h4><div id="scSucc">'+(d.succ.map((s,i)=>{ const p=SC.emp.get(s.emp), o=scOthers(s.emp,r.k);
+      return '<div class="scrow" style="--c:'+SC_READY[s.ready][1]+'"><div class="top"><div><b>'+esc(s.name)+'</b> '+(p?'<span class="sub">'+esc(p.title)+' · Loc '+scLocTxt(p.loc)+'<br>'+scTrain(p)+(o?'<br><b>Also named for '+o+' other role'+(o===1?'':'s')+'</b>':'')+'</span>':'<span class="scgone">No longer active</span>')+'</div>'+
+        '<select data-r="'+i+'" aria-label="Readiness of '+esc(s.name)+'">'+Object.entries(SC_READY).map(([v,x])=>'<option value="'+v+'"'+(s.ready===v?' selected':'')+'>'+x[0]+'</option>').join('')+'</select><button class="scrm" data-x="'+i+'">Remove</button></div>'+
+        '<label>Development needed<input data-d="'+i+'" maxlength="400" value="'+esc(s.dev||'')+'" placeholder="Experience, training or credentials to gain first"></label>'+scExpForm(s)+'</div>'; }).join('')||'<p class="schint">No successors yet. Add someone from the left, or search below.</p>')+'</div>'+
+    '<label>Add a successor<input id="scAddQ" list="scPeople" autocomplete="off" placeholder="Start typing a name"></label>'+
+    '<h4>Notes</h4><p class="schint">Keep notes to skills, experience and business need. Leave out age, health, family and guesses about retirement.</p><label><textarea id="scNotes" rows="3" maxlength="2000" aria-label="Notes">'+esc(d.notes)+'</textarea></label>';
+  const bind=(id,k,ev)=>$(id).addEventListener(ev||'input',e=>{ d[k]=e.target.type==='checkbox'?e.target.checked:e.target.value; });
+  bind('#scCrit','critical','change'); bind('#scWhy','why'); bind('#scRisk','risk','change'); bind('#scWhen','when'); bind('#scNotes','notes');
+  $('#scCover').oninput=e=>{ const v=e.target.value.trim(), x=SC.byLabel.get(v); d.cover=x||null; d.coverName=x?SC.emp.get(x).name:v; };
+  $('#scAddQ').oninput=e=>{ const x=SC.byLabel.get(e.target.value.trim()); if(x) scAdd(x); };
+  $('#scMain').querySelectorAll('[data-r]').forEach(s=>s.onchange=()=>{ d.succ[+s.dataset.r].ready=s.value; s.closest('.scrow').style.setProperty('--c',SC_READY[s.value][1]); });
+  $('#scMain').querySelectorAll('[data-d]').forEach(s=>s.oninput=()=>{ d.succ[+s.dataset.d].dev=s.value; });
+  $('#scMain').querySelectorAll('[data-o]').forEach(s=>s.ontoggle=()=>{ SC.edit.open[s.open?'add':'delete'](+s.dataset.o); });
+  $('#scMain').querySelectorAll('[data-f]').forEach(s=>s.oninput=()=>{ const e=+s.dataset.e, E=SC.edit; if(!E.x[e]){ E.x[e]={...(SC.people[e]||{})}; E.xbase[e]=E.x[e].updatedAt||''; }
+    E.x[e][s.dataset.f]=s.value; s.closest('details').querySelector('summary span').textContent=scExpSum(E.x[e]); });
+  $('#scMain').querySelectorAll('[data-x]').forEach(s=>s.onclick=()=>{ d.succ.splice(+s.dataset.x,1); scForm(); });
+}
+function scExpOf(emp){ return SC.edit.x[emp]||SC.people[emp]||{}; }
+function scExpForm(s){
+  const x=scExpOf(s.emp), f=([k,t,o])=>{ const a='data-e="'+s.emp+'" data-f="'+k+'"', v=esc(x[k]??'');
+    return '<label'+(o.wide?' style="grid-column:1/-1"':'')+'>'+t+(o.opts?'<select '+a+' style="width:100%"><option value="">Not set</option>'+[...new Set([...o.opts,...(x[k]?[x[k]]:[])])].map(z=>'<option'+(x[k]===z?' selected':'')+'>'+esc(z)+'</option>').join('')+'</select>'
+      :'<input '+a+' type="'+(o.type||'text')+'"'+(o.type==='number'?' min="0" max="60" step="any"':o.type?'':' maxlength="600"')+' value="'+v+'" placeholder="'+esc(o.ph||'')+'">')+'</label>'; };
+  return '<details class="scexp" data-o="'+s.emp+'"'+(SC.edit.open.has(s.emp)?' open':'')+'><summary>Experience: <span>'+esc(scExpSum(x))+'</span></summary><div class="grid2">'+SC_EXP.map(f).join('')+'</div></details>';
+}
+function scAdd(emp){
+  const {r,d}=SC.edit, p=SC.emp.get(emp); if(!p) return; const say=t=>{ $('#scMsg').className='msg bad'; $('#scMsg').textContent=t; };
+  if(r.who.some(x=>x.emp===emp)) return say(p.name+' already holds this role.');
+  if(d.succ.some(s=>s.emp===emp)) return say(p.name+' is already on the list.');
+  $('#scMsg').textContent=''; d.succ.push({emp,name:p.name,ready:'y12',dev:''}); scForm();
+}
+async function scCloseForm(){ if(SC.edit&&(JSON.stringify(SC.edit.d)!==SC.edit.was||Object.keys(SC.edit.x).length)&&!await uiConfirm('Discard your changes to this role?')) return; SC.edit=null; $('#scForm').style.display='none'; scRender(); }
+$('#scClose').onclick=$('#scCancel').onclick=scCloseForm;
+$('#scForm').addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.stopPropagation(); scCloseForm(); } });
+$('#scSaveBtn').onclick=async()=>{
+  const {r,d}=SC.edit, b=$('#scSaveBtn'), m=$('#scMsg');
+  if(d.coverName&&!d.cover){ m.className='msg bad'; m.textContent='Choose the emergency cover from the list, or clear the box.'; return; }
+  const empty=!d.critical&&!d.why&&!d.risk&&!d.when&&!d.cover&&!d.succ.length&&!d.notes.trim();
+  const exp={}; for(const s of d.succ) if(SC.edit.x[s.emp]) exp[s.emp]=SC.edit.x[s.emp];
+  for(const e in exp){ const y=exp[e].years; if(y!==''&&y!=null&&!(+y>=0&&+y<=60)){ m.className='msg bad'; m.textContent='Years in leadership must be between 0 and 60.'; return; } }
+  b.disabled=true; m.className='msg'; m.textContent='Saving…';
+  try{ await scSave(r.k,empty?null:{title:r.title,loc:r.loc,...d},exp); SC.edit=null; $('#scForm').style.display='none'; scRender(); toast('Saved '+r.title+', location '+scLocTxt(r.loc)); }
+  catch(e){ m.className='msg bad'; m.textContent=e.message; } finally{ b.disabled=false; }
+};
+$('#scShow').onchange=e=>{ SC.filt.show=e.target.value; SC.max=200; scRender(); };
+$('#scLoc').onchange=e=>{ SC.filt.loc=e.target.value; SC.max=200; scRender(); };
+$('#scQ').oninput=e=>{ SC.filt.q=e.target.value; SC.max=200; scRender(); };
+/* ---- import experience ---- */
+let SC_IN=null;
+const scImpSay=(t,c)=>{ $('#scImpMsg').className='msg'+(c?' '+c:''); $('#scImpMsg').textContent=t; };
+$('#scImpBtn').onclick=()=>{ if(!SC.loaded||SC.err){ toast('The succession plan has not loaded yet.',true); return; } SC_IN=null; $('#scFile').value=''; $('#scImpGo').disabled=true; scImpSay(''); $('#scImp').style.display='flex'; $('#scFile').focus(); };
+const scImpClose=()=>{ $('#scImp').style.display='none'; };
+$('#scImpX').onclick=scImpClose; $('#scImp').addEventListener('keydown',e=>{ if(e.key==='Escape') scImpClose(); });
+$('#scTpl').onclick=async()=>{ await ensureXLSX(); const wb=XLSX.utils.book_new(), ws=XLSX.utils.aoa_to_sheet([['Employee No.','Employee name',...SC_EXP.map(x=>x[1])]]); ws['!cols']=[13,26,12,14,44,30,34,36,16,16].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb,ws,'Experience');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Column','How to fill it in'],['Employee No.','Required. Used to match the person.'],['Employee name','For your reference only. Not imported.'],['Years in leadership','A number from 0 to 60'],['Willing to relocate','Yes, Maybe or No'],['Source','Employee form, HR record, Manager or Résumé'],['Information as of','A date, for example 12/27/2026']]),'Instructions');
+  XLSX.writeFile(wb,'Experience_import_template.xlsx'); };
+function scDate(v){ if(v==null||v==='') return ''; if(v instanceof Date) return isNaN(v)?null:isoDate(Math.floor(v.getTime()/864e5)); if(typeof v==='number') return v>20000&&v<80000?isoDate(Math.floor(v)-25569):null;
+  const s=String(v).trim(); let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/), y,mo,d; if(m) [,y,mo,d]=m; else if((m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/))) [,mo,d,y]=m; else return null;
+  y=+y<100?2000+ +y:+y; const t=new Date(Date.UTC(y,mo-1,+d)); return t.getUTCMonth()===mo-1&&t.getUTCDate()===+d?t.toISOString().slice(0,10):null; }
+$('#scFile').onchange=async e=>{
+  const f=e.target.files[0]; SC_IN=null; $('#scImpGo').disabled=true; if(!f) return scImpSay(''); scImpSay('Reading…');
+  try{
+    await ensureXLSX(); const wb=XLSX.read(await f.arrayBuffer(),{cellDates:false,raw:true}), g=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:true,blankrows:false});
+    const norm=x=>String(x).toLowerCase().replace(/[^a-z]/g,''), H=(g[0]||[]).map(norm), c0=H.findIndex(h=>['employeeno','employeenumber','employeeid','userpropertiesemployeeno'].includes(h));
+    if(c0<0) throw new Error('The first row needs an "Employee No." column. The template has the right headings.');
+    const cols=SC_EXP.map(([k,t])=>[k,t,H.indexOf(norm(t))]).filter(x=>x[2]>=0); if(!cols.length) throw new Error('No experience columns were found. Use the headings in the template.');
+    const out=new Map(), unknown=[], bad=[]; let dup=0;
+    g.slice(1).forEach((r,i)=>{ const raw=String(r[c0]).trim(); if(!raw) { if(r.some(v=>String(v).trim())) bad.push('Row '+(i+2)+': no employee number'); return; }
+      const emp=Number(raw.replace(/,/g,'')); if(!SC.emp.has(emp)){ unknown.push(raw); return; }
+      const x={}; for(const [k,t,c] of cols){ let v=r[c]; if(String(v).trim()==='') continue;
+        if(k==='years'){ v=Number(v); if(!(v>=0&&v<=60)){ bad.push('Row '+(i+2)+': '+t); continue; } v=String(v); }
+        else if(k==='asof'){ v=scDate(v); if(!v){ bad.push('Row '+(i+2)+': '+t); continue; } }
+        else { v=String(v).trim().slice(0,600); if(k==='reloc'){ const m=['Yes','Maybe','No'].find(z=>z.toLowerCase()===v.toLowerCase()); if(!m){ bad.push('Row '+(i+2)+': '+t); continue; } v=m; } }
+        x[k]=v; }
+      if(!Object.keys(x).length) return; if(out.has(emp)) dup++; out.set(emp,{...(out.get(emp)||{}),...x}); });
+    const upd=[...out.keys()].filter(k=>scExpOn(SC.people[k])).length, few=a=>a.slice(0,5).join(', ')+(a.length>5?' and '+(a.length-5)+' more':'');
+    scImpSay([out.size+' employee'+(out.size===1?'':'s')+' ready to import'+(upd?', '+upd+' of them already have experience saved and will be updated':'')+'.',
+      unknown.length?'Skipped, not an active employee: '+few(unknown)+'.':'', bad.length?'Not understood and left out: '+few(bad)+'.':'', dup?dup+' repeated employee row(s): the later row wins.':''].filter(Boolean).join('\n'),out.size?'':'bad');
+    if(out.size){ SC_IN=out; $('#scImpGo').disabled=false; }
+  }catch(err){ scImpSay(err.message||'This file could not be read.','bad'); }
+};
+$('#scImpGo').onclick=async()=>{ const L=SC_IN; if(!L) return; $('#scImpGo').disabled=true; scImpSay('Saving…');
+  try{ await scWrite((roles,people)=>{ for(const [e,x] of L) people[e]=scStamp({...(people[e]||{}),...x}); }); scImpClose(); scRender(); toast('Experience imported for '+L.size+' employee'+(L.size===1?'':'s')); }
+  catch(err){ scImpSay(err.message,'bad'); $('#scImpGo').disabled=false; } };
+$('#scExport').onclick=async()=>{
+  const rows=SC.shown||[]; if(!SC.loaded||!rows.length){ toast('There is nothing to export.',true); return; }
+  await ensureXLSX(); const wb=XLSX.utils.book_new(), add=(n,A,w)=>{ const ws=XLSX.utils.aoa_to_sheet(A); ws['!cols']=w.map(x=>({wch:x})); ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:A.length-1,c:A[0].length-1}})}; XLSX.utils.book_append_sheet(wb,ws,n); };
+  add('Roles',[['Role','Location','Current holders','Managers','Critical','Coverage','Why it matters','Vacancy risk','Known vacancy date','Emergency cover','Successors','Notes'],
+    ...rows.map(r=>{ const p=r.plan||{}, c=scCov(p); return [r.title,r.loc<0?'':r.loc,r.who.map(x=>x.name).join('; ')||'Vacant',[...new Set(r.who.map(x=>x.mgr).filter(Boolean))].join('; '),p.critical?'Yes':'',c?SC_COV[c][0]:'',p.why||'',p.risk||'',p.when||'',p.coverName||'',(p.succ||[]).length,p.notes||'']; })],[30,9,34,26,9,16,40,12,16,24,11,50]);
+  const S=rows.flatMap(r=>((r.plan&&r.plan.succ)||[]).map(s=>{ const p=SC.emp.get(s.emp); return [r.title,r.loc<0?'':r.loc,s.name,s.emp,p?p.title:'No longer active',p&&p.loc>=0?p.loc:'',SC_READY[s.ready][0],s.dev||'',...SC_EXP.map(([k])=>{ const v=(SC.people[s.emp]||{})[k]; return k==='years'&&v!==''&&v!=null?+v:k==='asof'?scDay(v):v||''; })]; }));
+  add('Successors',[['Role','Role location','Successor','Employee No.','Current title','Current location','Readiness','Development needed',...SC_EXP.map(x=>x[1])],...S],[30,12,26,13,30,15,13,50,12,12,40,28,32,34,16,14]);
+  XLSX.writeFile(wb,'Succession_plan_'+isoDate(Math.floor(Date.now()/864e5))+'.xlsx');
+};
+
 /* ---------------- view switching (DASHBOARD dropdown) ---------------- */
 let VIEW='td';
 function dashOptions(){
@@ -3747,24 +4082,26 @@ function dashOptions(){
   if(!P||tdCanSee(P)) opts.push({v:'td',name:'Training & Development'});
   if(P&&caCanSee(P)) opts.push({v:'ca',name:'Corrective Actions'});
   if(P&&wdCanSee(P)) opts.push({v:'wd',name:'Workday'});
+  if(P&&scCanSee(P)) opts.push({v:'sc',name:'Succession Planning'});
   if(!P||go1CanSee(P)) opts.push({v:'url:'+GO1_URL,name:'Go1 Training'});
   return opts;
 }
 function renderDashSelects(){
   const opts=dashOptions();
-  try{ if(SESSION&&SESSION.profile) sessionStorage.setItem('td_dash',JSON.stringify(opts.map(o=>o.v.startsWith('url:')?'go1':o.v))); }catch(e){}
+  try{ if(SESSION&&SESSION.profile) sessionStorage.setItem('td_dash',JSON.stringify(opts.filter(o=>o.v!=='sc').map(o=>o.v.startsWith('url:')?'go1':o.v))); }catch(e){}
   document.querySelectorAll('#dashSel, .dashSel').forEach(s=>{ s.disabled=opts.length<2; s.title=opts.length<2?'You have access to this dashboard only':''; s.innerHTML=opts.map(o=>'<option value="'+esc(o.v)+'"'+(o.v===VIEW?' selected':'')+'>'+esc(o.name)+'</option>').join(''); });
 }
 function showView(v){
   if(v==='ca'&&!(SESSION&&caCanSee(SESSION.profile))) v='td';
   if(v==='wd'&&!(SESSION&&wdCanSee(SESSION.profile))) v='td';
+  if(v==='sc'&&!(SESSION&&scCanSee(SESSION.profile))) v='td';
   if(v==='td'&&SESSION&&!tdCanSee(SESSION.profile)){ if(caCanSee(SESSION.profile)) v='ca'; else if(wdCanSee(SESSION.profile)) v='wd'; else { try{sessionStorage.setItem('td_dash','["go1"]');}catch(e){} location.replace(GO1_URL); return; } }
   VIEW=v; closePops(); hideTip();
-  document.querySelector('#toolbar .ttl').textContent=v==='ca'?'Corrective Action Dashboard':v==='wd'?'Workday':'Training & Development Dashboard';
-  C.style.display=v==='td'?'':'none'; CC.style.display=v==='ca'?'':'none'; wdShow(v==='wd');
+  document.querySelector('#toolbar .ttl').textContent=v==='ca'?'Corrective Action Dashboard':v==='wd'?'Workday':v==='sc'?'Succession Planning':'Training & Development Dashboard';
+  C.style.display=v==='td'?'':'none'; CC.style.display=v==='ca'?'':'none'; wdShow(v==='wd'); scShow(v==='sc');
   const P0=SESSION&&SESSION.profile, dashAdm=!P0||P0.role==='admin'||!!admOf(P0.perms||{})[v];   // viewers don't get Reset to default
-  document.getElementById('btnClear').style.display=v==='wd'?'none':'';
-  document.getElementById('btnDefault').style.display=v==='wd'||!dashAdm?'none':'';
+  document.getElementById('btnClear').style.display=v==='wd'||v==='sc'?'none':'';
+  document.getElementById('btnDefault').style.display=v==='wd'||v==='sc'||!dashAdm?'none':'';
   document.getElementById('btnWeek').style.display=v==='ca'&&SESSION?'':'none';   // Reports: everyone who can see Corrective Actions
   renderDashSelects(); fit(); renderMeta();
   if(v==='ca') caUpdate();
@@ -3787,7 +4124,7 @@ function caInit(payload){
   caSetRows(rows||{e:[],l:[],m:[],j:[],jc:[],id:[],a:[],t:[],d:[],p:[]},upd); caDefaults(); CA_TOUCHED=false;
   if(caCanSee(payload.profile)) caAutoRefresh(payload);
   let v='td'; try{v=sessionStorage.getItem('td_view')||'td';}catch(e){}
-  try{ const q=new URLSearchParams(location.search).get('view'); if(q==='ca'||q==='td'||q==='wd') v=q; }catch(e){}
+  try{ const q=new URLSearchParams(location.search).get('view'); if(q==='ca'||q==='td'||q==='wd'||q==='sc') v=q; }catch(e){}
   showView(v);
 }
 function caRecompute(){ if(!ADMIN) return; const keepView=VIEW; CA.files=caFiles(ADMIN.caDocs,ADMIN.people,null); CA.repo=ADMIN.docRepo; caSetRows(caDerive(ADMIN.caDocs,ADMIN.people),ADMIN.caUpdated); caDefaults(); if(keepView==='ca') caUpdate(); }
@@ -4236,7 +4573,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-19.3';
+const APP_VERSION='2026-12-27.1';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
