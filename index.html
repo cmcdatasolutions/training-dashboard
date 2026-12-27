@@ -557,6 +557,9 @@
   #scView .wdbar .wdxls{background:#fff;border-color:#fff;color:#1D6F42}
   #scView .wdbar .scimp{border-color:#fff}
   #scView .wdbar .wdxls:hover,#scView .wdbar .scimp:hover{background:#EAEEF4}
+  #scTip{position:fixed;z-index:262000;display:none;max-width:290px;padding:9px 12px;background:#14284B;color:#fff;font-size:12.5px;line-height:1.45;border-radius:4px;white-space:pre-line;pointer-events:none}
+  #scView th[data-tip]{cursor:help}
+  .sctip{border-bottom:1px dotted #5A6478;cursor:help;align-self:flex-start}
   #scStats{gap:0;flex-wrap:nowrap;background:#F4F6F9;border:1px solid #C3CCDA}
   #scStats .wdstat{background:none;border:none;border-right:1px solid #C3CCDA;border-radius:0;box-shadow:none;padding:7px 16px 6px;min-width:112px;border-bottom:2px solid transparent}
   #scStats .wdstat:last-child{border-right:none}
@@ -660,6 +663,7 @@
   <div class="ffoot"><span id="scMsg" class="msg" style="margin:auto auto auto 0"></span><button id="scCancel">Cancel</button><button id="scSaveBtn" class="primary">Save</button></div>
 </div></div>
 <datalist id="scPeople"></datalist>
+<div id="scTip" role="tooltip"></div>
 <div id="scImp" class="wdmodal" style="display:none"><div class="fcard" role="dialog" aria-modal="true" aria-labelledby="scImpT" style="width:min(600px,96vw)">
   <div class="fhead"><span id="scImpT">Import experience</span></div>
   <div class="fbody">
@@ -3849,6 +3853,29 @@ const SC_EXP=[['years','Years in leadership',{type:'number',min:0,max:60,step:'a
 const scExpOn=x=>!!x&&SC_EXP.some(([k])=>String(x[k]??'').trim());
 const scExpSum=x=>!scExpOn(x)?'not entered':[x.years!==''&&x.years!=null?x.years+' yr'+(+x.years===1?'':'s')+' in leadership':'',x.edu,x.reloc?'relocate: '+x.reloc.toLowerCase():'',(x.source||'')+(x.asof?(x.source?', ':'as of ')+scDay(x.asof):'')].filter(Boolean).join(' · ')||'entered';
 const scDay=v=>{ const m=String(v||'').match(/^(\d{4})-(\d\d)-(\d\d)$/); return m?+m[2]+'/'+ +m[3]+'/'+m[1]:v||''; };
+const SC_TIP={
+  role:'The job title, from the training data. Each title at each location is its own row.',
+  loc:'The location code where this role is based.',
+  holder:'The active employee or employees who have this job title at this location now. "Vacant" means nobody does.',
+  mgr:'The current holder\u2019s manager, from the training data.',
+  crit:'Whether you marked this role as critical: one that would seriously disrupt the business if it sat empty. Click the row to change it.',
+  cov:'How prepared you are if a critical role opens up.\n\u2022 Ready now: at least one successor could step in today\n\u2022 In development: successors are named, but none is ready now\n\u2022 No successor: nobody active is named',
+  succ:'People who could take over this role permanently, and how soon each could be ready.',
+  cover:'The person who would step in right away, for a short time, if the role were suddenly empty. This can be someone other than a successor.',
+  nCrit:'Roles you marked as critical. Click to show only these.',
+  nNone:'Critical roles with no active successor named. Click to show only these.',
+  nDev:'Critical roles with successors named, but none ready now. Click to show only these.',
+  nOk:'Critical roles with at least one successor who could step in today. Click to show only these.',
+  risk:'How likely it is that this role will open up in the next year or so. Base it on known business facts, not guesses about a person.',
+  when:'Fill this in only if a departure or move has been confirmed.',
+  dev:'What this person should gain first: experience, training or credentials.',
+  asof:'The date this information was given or last confirmed, so you can tell when it is out of date.'};
+const scT=(k,t)=>'<span class="sctip" data-tip="'+k+'">'+t+'</span>';
+{ const box=()=>document.getElementById('scTip'), hide=()=>{ box().style.display='none'; };
+  const show=e=>{ const el=e.target.closest&&e.target.closest('[data-tip]'); if(!el||(e.type==='focusin'&&!el.matches(':focus-visible'))) return hide();
+    const b=box(), r=el.getBoundingClientRect(); b.textContent=SC_TIP[el.dataset.tip]||''; b.style.display='block';
+    b.style.left=Math.max(8,Math.min(r.left,innerWidth-b.offsetWidth-8))+'px'; b.style.top=(r.bottom+6+b.offsetHeight>innerHeight?r.top-b.offsetHeight-6:r.bottom+6)+'px'; };
+  for(const id of ['scView','scForm']){ const v=document.getElementById(id); v.addEventListener('mouseover',show); v.addEventListener('focusin',show); v.addEventListener('mouseleave',hide); v.addEventListener('focusout',hide); v.addEventListener('click',hide); v.addEventListener('scroll',hide,true); v.addEventListener('keydown',e=>{ if(e.key==='Escape') hide(); }); } }
 const scCanSee=p=>!!p&&p.role==='admin';
 const scKeyOf=(title,loc)=>loc+'|'+String(title).trim().toLowerCase();
 const scNorm=s=>{ s=String(s||'').trim(); const m=s.match(/^([^,]+),\s*(.+)$/); return (m?m[2]+' '+m[1]:s).replace(/\s+/g,' ').toLowerCase(); };   // "Last, First" -> "first last"
@@ -3945,14 +3972,14 @@ const scNames=r=>r.who.length?r.who.slice(0,3).map(p=>esc(p.name)).join('<br>')+
 function scRender(){
   if($('#scView').style.display==='none') return;
   const body=$('#wdBodySc'), all=scRoles().filter(r=>SC.filt.loc===''||String(r.loc)===SC.filt.loc), n=c=>all.filter(r=>c==='crit'?r.plan&&r.plan.critical:scCov(r.plan)===c).length;
-  $('#scStats').innerHTML=[['crit','Critical roles','#1F4E8C'],['none','No successor',SC_COV.none[1]],['dev','In development','#9A6700'],['ok','Ready now','#1F7A43']].map(([k,t,c])=>'<button class="wdstat'+(SC.filt.cov===k?' on':'')+'" aria-pressed="'+(SC.filt.cov===k)+'" data-c="'+k+'" style="--c:'+c+'"><b>'+(SC.loaded?n(k):'–')+'</b><span>'+t+'</span></button>').join('');
+  $('#scStats').innerHTML=[['crit','Critical roles','#1F4E8C'],['none','No successor',SC_COV.none[1]],['dev','In development','#9A6700'],['ok','Ready now','#1F7A43']].map(([k,t,c])=>'<button class="wdstat'+(SC.filt.cov===k?' on':'')+'" aria-pressed="'+(SC.filt.cov===k)+'" data-c="'+k+'" data-tip="'+{crit:'nCrit',none:'nNone',dev:'nDev',ok:'nOk'}[k]+'" style="--c:'+c+'"><b>'+(SC.loaded?n(k):'–')+'</b><span>'+t+'</span></button>').join('');
   $('#scStats').querySelectorAll('button').forEach(b=>b.onclick=()=>{ SC.filt.cov=SC.filt.cov===b.dataset.c?'':b.dataset.c; SC.max=200; scRender(); });
   $('#scShow').disabled=!!SC.filt.cov;
   if(SC.err){ body.innerHTML='<div class="wdempty bad">'+esc(SC.err)+'</div>'; $('#scNote').textContent=''; return; }
   if(!SC.loaded){ body.innerHTML='<div class="wdempty">Loading the succession plan…</div>'; return; }
   const rows=SC.shown=scFiltered(); $('#scNote').textContent=nf.format(rows.length)+' role'+(rows.length===1?'':'s');
   body.innerHTML=(SC.unpub?'<div class="wdempty" style="margin:0 0 12px;max-width:none;padding:12px;text-align:left">To start saving, click <b>Admin → Publish</b> once. This gives Superusers the key that protects succession plans.</div>':'')+
-   (rows.length?'<table class="wdtbl sctbl"><thead><tr><th>Role</th><th class="c">Loc</th><th>Current holder</th><th>Manager</th><th>Critical?</th><th>Coverage</th><th>Successors</th><th>Emergency cover</th></tr></thead><tbody>'+
+   (rows.length?'<table class="wdtbl sctbl"><thead><tr>'+[['role','Role'],['loc','Loc'],['holder','Current holder'],['mgr','Manager'],['crit','Critical?'],['cov','Coverage'],['succ','Successors'],['cover','Emergency cover']].map(([k,t])=>'<th'+(k==='loc'?' class="c"':'')+' data-tip="'+k+'" tabindex="0">'+t+'</th>').join('')+'</tr></thead><tbody>'+
     rows.slice(0,SC.max).map(r=>{ const p=r.plan||{}, c=scCov(p), cov=p.cover&&SC.emp.get(p.cover);
       return '<tr data-id="1" data-k="'+esc(r.k)+'" tabindex="0"><td><b>'+esc(r.title)+'</b></td><td class="c">'+scLocTxt(r.loc)+'</td><td>'+scNames(r)+'</td><td>'+esc([...new Set(r.who.map(x=>x.mgr).filter(Boolean))].slice(0,2).join(', ')||'—')+'</td>'+
         '<td>'+(p.critical?'<span class="scstar on">Critical</span>':'<span class="sub">Not marked</span>')+'</td>'+
@@ -3989,12 +4016,12 @@ function scForm(){
   scSide();
   $('#scMain').innerHTML='<h4>Role</h4><label class="sccrit"><input type="checkbox" id="scCrit"'+(d.critical?' checked':'')+'> This is a critical role</label>'+
     '<label>Why it matters<input id="scWhy" maxlength="300" value="'+esc(d.why)+'" placeholder="What stops or slips if this role is empty?"></label>'+
-    '<div class="grid2"><label>Vacancy risk<select id="scRisk">'+risk.map(([v,t])=>'<option value="'+v+'"'+(d.risk===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Known vacancy date (optional)<input type="date" id="scWhen" value="'+esc(d.when)+'"></label></div>'+
-    '<label>Emergency cover<input id="scCover" list="scPeople" autocomplete="off" value="'+esc(cov?scLabel(cov):d.coverName)+'" placeholder="Who steps in tomorrow if needed?"></label>'+
+    '<div class="grid2"><label>'+scT('risk','Vacancy risk')+'<select id="scRisk">'+risk.map(([v,t])=>'<option value="'+v+'"'+(d.risk===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label><label>'+scT('when','Known vacancy date (optional)')+'<input type="date" id="scWhen" value="'+esc(d.when)+'"></label></div>'+
+    '<label>'+scT('cover','Emergency cover')+'<input id="scCover" list="scPeople" autocomplete="off" value="'+esc(cov?scLabel(cov):d.coverName)+'" placeholder="Who steps in tomorrow if needed?"></label>'+
     '<h4>Successors</h4><div id="scSucc">'+(d.succ.map((s,i)=>{ const p=SC.emp.get(s.emp), o=scOthers(s.emp,r.k);
       return '<div class="scrow" style="--c:'+SC_READY[s.ready][1]+'"><div class="top"><div><b>'+esc(s.name)+'</b> '+(p?'<span class="sub">'+esc(p.title)+' · Loc '+scLocTxt(p.loc)+'<br>'+scTrain(p)+(o?'<br><b>Also named for '+o+' other role'+(o===1?'':'s')+'</b>':'')+'</span>':'<span class="scgone">No longer active</span>')+'</div>'+
         '<select data-r="'+i+'" aria-label="Readiness of '+esc(s.name)+'">'+Object.entries(SC_READY).map(([v,x])=>'<option value="'+v+'"'+(s.ready===v?' selected':'')+'>'+x[0]+'</option>').join('')+'</select><button class="scrm" data-x="'+i+'">Remove</button></div>'+
-        '<label>Development needed<input data-d="'+i+'" maxlength="400" value="'+esc(s.dev||'')+'" placeholder="Experience, training or credentials to gain first"></label>'+scExpForm(s)+'</div>'; }).join('')||'<p class="schint">No successors yet. Add someone from the left, or search below.</p>')+'</div>'+
+        '<label>'+scT('dev','Development needed')+'<input data-d="'+i+'" maxlength="400" value="'+esc(s.dev||'')+'" placeholder="Experience, training or credentials to gain first"></label>'+scExpForm(s)+'</div>'; }).join('')||'<p class="schint">No successors yet. Add someone from the left, or search below.</p>')+'</div>'+
     '<label>Add a successor<input id="scAddQ" list="scPeople" autocomplete="off" placeholder="Start typing a name"></label>'+
     '<h4>Notes</h4><p class="schint">Keep notes to skills, experience and business need. Leave out age, health, family and guesses about retirement.</p><label><textarea id="scNotes" rows="3" maxlength="2000" aria-label="Notes">'+esc(d.notes)+'</textarea></label>';
   const bind=(id,k,ev)=>$(id).addEventListener(ev||'input',e=>{ d[k]=e.target.type==='checkbox'?e.target.checked:e.target.value; });
@@ -4011,7 +4038,7 @@ function scForm(){
 function scExpOf(emp){ return SC.edit.x[emp]||SC.people[emp]||{}; }
 function scExpForm(s){
   const x=scExpOf(s.emp), f=([k,t,o])=>{ const a='data-e="'+s.emp+'" data-f="'+k+'"', v=esc(x[k]??'');
-    return '<label'+(o.wide?' style="grid-column:1/-1"':'')+'>'+t+(o.opts?'<select '+a+' style="width:100%"><option value="">Not set</option>'+[...new Set([...o.opts,...(x[k]?[x[k]]:[])])].map(z=>'<option'+(x[k]===z?' selected':'')+'>'+esc(z)+'</option>').join('')+'</select>'
+    return '<label'+(o.wide?' style="grid-column:1/-1"':'')+'>'+(k==='asof'?scT('asof',t):t)+(o.opts?'<select '+a+' style="width:100%"><option value="">Not set</option>'+[...new Set([...o.opts,...(x[k]?[x[k]]:[])])].map(z=>'<option'+(x[k]===z?' selected':'')+'>'+esc(z)+'</option>').join('')+'</select>'
       :'<input '+a+' type="'+(o.type||'text')+'"'+(o.type==='number'?' min="0" max="60" step="any"':o.type?'':' maxlength="600"')+' value="'+v+'" placeholder="'+esc(o.ph||'')+'">')+'</label>'; };
   return '<details class="scexp" data-o="'+s.emp+'"'+(SC.edit.open.has(s.emp)?' open':'')+'><summary>Experience: <span>'+esc(scExpSum(x))+'</span></summary><div class="grid2">'+SC_EXP.map(f).join('')+'</div></details>';
 }
@@ -4583,7 +4610,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-27.3';
+const APP_VERSION='2026-12-27.4';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
