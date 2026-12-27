@@ -552,6 +552,11 @@
   /* Succession Planning (Superusers only) */
   #scView{position:absolute;inset:0;flex-direction:column;background:#EEF2F8;overflow:hidden}
   #scStats{display:flex;gap:8px;flex-wrap:wrap}
+  #scView .wdbar{background:#A31F2F;border-bottom-color:#A31F2F}
+  #scView .wdbar #scNote{color:#fff}
+  #scView .wdbar .wdxls{background:#fff;border-color:#fff;color:#1D6F42}
+  #scView .wdbar .scimp{border-color:#fff}
+  #scView .wdbar .wdxls:hover,#scView .wdbar .scimp:hover{background:#EAEEF4}
   #scStats{gap:0;flex-wrap:nowrap;background:#F4F6F9;border:1px solid #C3CCDA}
   #scStats .wdstat{background:none;border:none;border-right:1px solid #C3CCDA;border-radius:0;box-shadow:none;padding:7px 16px 6px;min-width:112px;border-bottom:2px solid transparent}
   #scStats .wdstat:last-child{border-right:none}
@@ -4578,7 +4583,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-27.2';
+const APP_VERSION='2026-12-27.3';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
