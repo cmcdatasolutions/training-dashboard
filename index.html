@@ -3648,7 +3648,8 @@ function caPanel(title,x,w,z){
   const el=cbox('panel',x,309,w,221,z,'<div class="ptitle">'+esc(title)+'</div><div class="pbody"></div>');
   el.style.setProperty('--pc','linear-gradient(90deg,#14284B,#1F4E8C)'); return el.querySelector('.pbody');
 }
-const CA_SHORT={'Verbal Warning':'Verbal','Written Warning':'Written','Final Warning':'Final','Letter Of Concern':'Concern','Employee Success Plan':'Success Plan','Separation Agreement':'Separation'};
+const CA_DRAFT_RE=/draft/i;
+const CA_SHORT={'Verbal Warning':'Verbal','Written Warning':'Written','Final Warning':'Final','Letter Of Concern':'LOC','Employee Success Plan':'ESP','Separation Agreement':'Separation'};
 const caChipsEl=cbox('cacard',5,Y(365),240,118,3000,'<div class="cah">Action type <small>click to filter</small></div><div class="cachips"></div>');
 const caMonthEl=cbox('cacard',5,Y(489),240,166,3000,'<div class="cah">By month</div><div class="camonth"></div>');
 const caBtns=cbox('cabtns',5,Y(661),240,50,3000,'<button class="caclear" title="Clear every filter, including the date range">Clear all</button><button class="caexport" title="Download the table as an Excel file">Export</button>');
@@ -3659,6 +3660,7 @@ caBtns.querySelector('.caexport').onclick=()=>caExport();
 const CA_COLS=[
   {k:'l',t:'Loc',w:44,c:true,tip:'Location'},{k:'e',t:'Employee Name',w:152},{k:'a',t:'Status',w:54,c:true,tip:'A = Active, T = Account Closed'},
   {k:'j',t:'Job Title',w:172},{k:'m',t:'Manager',w:132},
+  {k:'D',t:'Draft',w:56,c:true,num:true,tip:'Documents with "draft" in the file name (not part of Total)'},
   ...CA_TABLE_TYPES.map(tn=>({k:tn,t:CA_SHORT[tn],w:tn==='Separation Agreement'?76:68,c:true,num:true,tip:tn})),
   {k:'T',t:'Total',w:52,c:true,num:true,tip:'All corrective actions for this employee'}
 ];
@@ -3706,6 +3708,12 @@ function caUpdate(){
   caCard.active.textContent=emp.size?Math.round(act.size/emp.size*100)+'%':'–';
   const chipAgg=new Map(), monAgg=new Map();
   for(let i=0;i<n;i++){ if(caPass(i,'type')) chipAgg.set(R.t[i],(chipAgg.get(R.t[i])||0)+1); if(caPass(i,null)&&R.d[i]>=0){ const mk=monthKey(R.d[i]); monAgg.set(mk,(monAgg.get(mk)||0)+1); } }
+  // Draft: files in the employee's folders with "draft" in the file name, inside the date range (a separate count, not in Total)
+  const F=CA.files, dr=new Map();
+  if(F) for(let i=0;i<F.e.length;i++){ if(!CA_DRAFT_RE.test(F.n[i])) continue; const d=F.d[i];
+    if((S2.dFrom!==null||S2.dTo!==null)&&(d<0||(S2.dFrom!==null&&d<S2.dFrom)||(S2.dTo!==null&&d>S2.dTo))) continue;
+    const k=F.e[i]+'|'+F.l[i]; dr.set(k,(dr.get(k)||0)+1); }
+  for(const g of grp.values()) g.D=dr.get(g.e+'|'+g.l)||0;
   caChips(chipAgg); caMonth(monAgg); caTable([...grp.values()]);
   // slicer items (cross-filtered by the other slicers)
   for(const id of ['emp','loc']){
@@ -3815,9 +3823,9 @@ async function caExport(){
   const btn=caBtns.querySelector('.caexport'); btn.disabled=true; btn.textContent='Preparing…';
   try{
     await ensureXLSX();
-    const head=['Location','Employee Name','Status','Job Title','Manager',...CA_TABLE_TYPES,'Total'];
-    const aoa=[head,...G.map(g=>[g.l,g.e,g.a,g.j,(g.m||'').trim(),...CA_TABLE_TYPES.map(tn=>g[tn]||0),g.T||0])];
-    const ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[10,28,8,30,26,...CA_TABLE_TYPES.map(()=>14),8].map(w=>({wch:w}));
+    const head=['Location','Employee Name','Status','Job Title','Manager','Draft',...CA_TABLE_TYPES.map(tn=>CA_SHORT[tn]),'Total'];
+    const aoa=[head,...G.map(g=>[g.l,g.e,g.a,g.j,(g.m||'').trim(),g.D||0,...CA_TABLE_TYPES.map(tn=>g[tn]||0),g.T||0])];
+    const ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[10,28,8,30,26,8,...CA_TABLE_TYPES.map(()=>12),8].map(w=>({wch:w}));
     ws['!autofilter']={ref:'A1:'+XLSX.utils.encode_col(head.length-1)+'1'};
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Corrective Actions');
     const f=S2.dFrom!==null?isoDate(S2.dFrom):'all', tt=S2.dTo!==null?isoDate(S2.dTo):'today';
@@ -3832,12 +3840,12 @@ function caTable(groups){
   CA.groups=groups;
   tb.innerHTML=groups.map((g,gi)=>'<tr class="data" data-g="'+gi+'">'+CA_COLS.map(col=>{ let v=g[col.k]; if(col.num&&!v) v=0; let inner=esc(v);
     if(col.k==='a'&&v) inner='<span class="pill" style="color:'+(v==='A'?'#1AAB40':'#D64550')+';background:'+(v==='A'?'#1AAB401F':'#D645501F')+'">'+v+'</span>';
-    if(col.num&&v) inner=col.k==='T'?'<button class="docnum tot" title="Open all documents for this employee">'+v+'</button>':'<button class="docnum" data-t="'+esc(col.k)+'" title="Open the documents" style="color:'+CA_TYPE_COLOR[col.k]+'">'+v+'</button>';
+    if(col.num&&v) inner=col.k==='T'?'<button class="docnum tot" title="Open all documents for this employee">'+v+'</button>':'<button class="docnum" data-t="'+esc(col.k)+'" title="Open the documents" style="color:'+(CA_TYPE_COLOR[col.k]||'#6B4FBB')+'">'+v+'</button>';
     if(col.k==='e') inner='<button class="docname" title="Open all documents for this employee">'+esc(v)+'</button>';
     if(col.num&&!v) inner='<span style="color:#B3B9C6">0</span>';
     const jj=CA_COLS.indexOf(col), fz=jj<3?' fz'+(jj===2?' fzl':''):'', st=jj<3?' style="left:'+CA_COLS.slice(0,jj).reduce((s,x)=>s+x.w,0)+'px"':'';
     return '<td class="'+(col.c?'c':'')+fz+'"'+st+' title="'+esc(v)+'">'+inner+'</td>'; }).join('')+'</tr>').join('');
-  const tot={}; [...CA_TABLE_TYPES,'T'].forEach(tn=>tot[tn]=groups.reduce((s,g)=>s+(g[tn]||0),0));
+  const tot={}; [...CA_TABLE_TYPES,'T','D'].forEach(tn=>tot[tn]=groups.reduce((s,g)=>s+(g[tn]||0),0));
   tb.querySelectorAll('button.docnum,button.docname').forEach(bt=>bt.addEventListener('click',e=>{ e.stopPropagation(); const g=CA.groups[+bt.closest('tr').dataset.g]; caOpenDocs(g,bt.dataset.t||null); }));
   tf.innerHTML='<tr class="tot">'+CA_COLS.map((col,j)=>'<td class="'+(col.c?'c':'')+(j<3?' fz'+(j===2?' fzl':''):'')+'"'+(j<3?' style="left:'+CA_COLS.slice(0,j).reduce((s,x)=>s+x.w,0)+'px"':'')+'>'+(j===1?'Total ('+nf.format(groups.length)+' employees)':col.num?nf.format(tot[col.k]):'')+'</td>').join('')+'</tr>';
   caTbl.querySelectorAll('th .ar').forEach((s,j)=>s.textContent=j===caSort.j?(dir>0?'▲':'▼'):'');
@@ -4202,6 +4210,7 @@ function showView(v){
   renderDashSelects(); fit(); renderMeta();
   if(v==='ca') caUpdate();
   try{sessionStorage.setItem('td_view',v);}catch(e){}
+  try{ const u=new URL(location.href); if(u.searchParams.get('view')!==v){ u.searchParams.set('view',v); history.replaceState(null,'',u); } }catch(e){}   // refresh stays on this dashboard
 }
 async function onDashChange(e){
   const v=e.target.value;
@@ -4271,9 +4280,9 @@ function caOpenDocs(g,type){
   const list=[]; const actionSet=new Set(g.docs||[]);
   if(F){ for(let i=0;i<F.e.length;i++){ if(F.e[i]===g.e) list.push({p:F.p[i],n:F.n[i],d:F.d[i],t:F.t[i],fm:F.fm?F.fm[i]:F.d[i],ls:F.ls?F.ls[i]:0}); } }
   else { for(const p of actionSet) list.push({p,n:p.split('/').pop(),d:-1,t:''}); }
-  const hit=x=>type?(x.t===type&&actionSet.has(x.p)):actionSet.has(x.p);
+  const hit=x=>type==='D'?CA_DRAFT_RE.test(x.n):type?(x.t===type&&actionSet.has(x.p)):actionSet.has(x.p);
   list.sort((a,b)=>(hit(b)-hit(a))||(b.d-a.d));
-  document.getElementById('docTitle').textContent=g.e+(type?' — '+type:' — all documents');
+  document.getElementById('docTitle').textContent=g.e+(type==='D'?' — drafts':type?' — '+type:' — all documents');
   document.getElementById('docSub').textContent='Location '+g.l+' · '+(g.j||'')+(g.m&&g.m.trim()?' · Manager: '+g.m:'');
   const ul=document.getElementById('docList');
   ul.innerHTML=list.map((x,i)=>{ const ext=(x.n.split('.').pop()||'').toLowerCase();
@@ -4669,7 +4678,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-28.3';
+const APP_VERSION='2026-12-28.4';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
