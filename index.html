@@ -809,7 +809,7 @@
         <label class="primary filebtn">Load new Excel / CSV…<input type="file" id="dFile" accept=".xlsx,.xls,.csv" hidden></label>
         <div id="dMsg" class="msg"></div>
         <h3 class="sect">Corrective Actions documents</h3>
-        <p class="hint"><b>Recommended:</b> the sync script on cmoore's computer copies <b>EmployeeRelationsSourceFile</b> and <b>EmployeeRelationsSourceFile2026</b> from OneDrive to the private repository with their original dates. <b>The dashboard now reads the newest list automatically each time someone opens it</b>, so no loading or publishing is needed after a sync. Use the button below only to load it right now. <br>Alternatively choose any folder of employee documents, for example <b>Disciplinary Actions &amp; Terminations</b>, <b>EmployeeRelationsSourceFile</b> or <b>EmployeeRelationsSourceFile2026</b>. Each employee is found from a folder named <b>Last, First</b> at any depth. Choosing a folder replaces only the entries for that folder; everything else is kept, and the same file found twice is counted once. Only file names and dates are read; documents are never opened or uploaded.</p>
+        <p class="hint"><b>Recommended:</b> the sync script on cmoore's computer copies <b>EmployeeRelationsSourceFile</b> and every year folder (<b>EmployeeRelationsSourceFile2026</b>, <b>…2027</b>, …, picked up automatically) from OneDrive to the private repository with their original dates. <b>The dashboard now reads the newest list automatically each time someone opens it</b>, so no loading or publishing is needed after a sync. Use the button below only to load it right now. <br>Alternatively choose any folder of employee documents, for example <b>Disciplinary Actions &amp; Terminations</b>, <b>EmployeeRelationsSourceFile</b> or <b>EmployeeRelationsSourceFile2026</b>. Each employee is found from a folder named <b>Last, First</b> at any depth. Choosing a folder replaces only the entries for that folder; everything else is kept, and the same file found twice is counted once. Only file names and dates are read; documents are never opened or uploaded.</p>
         <div id="caInfo"></div>
         <button id="caRepoLoad" class="primary">Load list from documents repository</button>
         <span class="orsep">or</span>
@@ -3381,7 +3381,7 @@ function caEmployeeName(subs){
     const c=seg.indexOf(',');
     if(c>0&&seg.indexOf(',',c+1)<0){ const last=seg.slice(0,c).trim(), first=seg.slice(c+1).trim(); if(last&&first) return first+' '+last; }
   }
-  let clean=subs.join('').split('026').join('').split('ViewHistoryPrint_files').join('').trim();
+  let clean=subs.join('').replace(/0(2[6-9]|3\d)/g,'').split('ViewHistoryPrint_files').join('').trim();   // year tags 026..039
   const c=clean.indexOf(',');
   const last=c>=0?clean.slice(0,c).trim():clean.trim(), first=c>=0?clean.slice(c+1).trim():'';
   const full=first!==''?first+' '+last:last;
@@ -4660,7 +4660,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-27.7';
+const APP_VERSION='2026-12-28.1';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
