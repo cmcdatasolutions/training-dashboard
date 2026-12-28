@@ -1153,7 +1153,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const C=document.getElementById('canvas');
 /* Header banner is 60px tall (was 88): everything below it moves up 28px; the table gets the space. */
 const HDR_H=60, SHIFT=28;
-function box(cls,x,y,w,h,z,html){if(y>=88)y-=SHIFT;const d=document.createElement('div');d.className='v '+cls;Object.assign(d.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',zIndex:z});if(html)d.innerHTML=html;C.appendChild(d);return d;}
+function box(cls,x,y,w,h,z,html){if(y>=88)y-=SHIFT;const d=document.createElement('div');d.className='v '+cls;d.dataset.bx=x;d.dataset.bw=w;Object.assign(d.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',zIndex:z});if(html)d.innerHTML=html;C.appendChild(d);return d;}
 
 box('hdrband',0,0,1280,HDR_H,0);
 box('titlebox',11,8,600,42,1,'<b>TRAINING &amp; DEVELOPMENT</b> <span>DASHBOARD</span>');
@@ -1207,7 +1207,7 @@ function makeSlicer(id,label,x,y,w,h,z,opts){
 function openPop(sl){
   const r=sl.el; const left=parseFloat(r.style.left), top=parseFloat(r.style.top)+parseFloat(r.style.height);
   const w=Math.max(parseFloat(r.style.width),240);
-  Object.assign(sl.pop.style,{left:Math.min(left,1280-w-4)+'px',top:top+'px',width:w+'px'});
+  Object.assign(sl.pop.style,{left:Math.min(left,CANVAS_W-w-4)+'px',top:top+'px',width:w+'px'});
   // keep the list above the Clear all / Export buttons; it scrolls instead of covering them
   sl.pop.classList.add('open');
   const lst=sl.pop.querySelector('.list'); lst.style.height='220px';
@@ -1621,16 +1621,25 @@ function setDefaults(){
 document.getElementById('btnDefault').onclick=()=>{setDefaults();update();};
 document.getElementById('btnClear').onclick=()=>{for(const k of ['name','loc','mod','prog','status']) S[k].clear(); S.dFrom=S.dTo=null; PROG_DW=null; X.chart=null; X.keys.clear(); update();};
 
-/* ---------------- Scale page to window (Power BI "Fit to page") ---------------- */
+/* ---------------- Scale page to window ----------------
+   The page is designed at 1280x720 (Power BI coordinates). It is scaled to the window's height and, on wider
+   windows, stretched sideways (boxes get wider, text keeps its size) so it fills the same space as Workday and
+   Succession Planning. Charts are redrawn for the new widths. */
+let CANVAS_W=1280, FIT_K=1;
+const FIT_SIDE=251;   // right edge of the filter panel in the 1280-wide design
+const fitX=x=>x<=FIT_SIDE?x:FIT_SIDE+(x-FIT_SIDE)*(CANVAS_W-FIT_SIDE)/(1280-FIT_SIDE);
 function fit(){
-  const st=document.getElementById('stage');
-  const m=0;   // both dashboards sit flush under the toolbar
-  const s=Math.min((st.clientWidth-2*m)/1280,(st.clientHeight-2*m)/720);
-  const sc=Math.max(0.5,s);
+  const st=document.getElementById('stage'); if(!st||!st.clientWidth) return;
+  let sc=st.clientHeight/720, W=st.clientWidth/sc;
+  if(W<1280){ sc=st.clientWidth/1280; W=1280; }          // narrow window: keep the designed width and scale down
+  sc=Math.max(0.5,sc);
+  const k=W/1280, changed=Math.abs(k-FIT_K)>0.001; CANVAS_W=W; FIT_K=k;
   for(const cv of [document.getElementById('canvas'),document.getElementById('canvasCA')]){
-    cv.style.transform='scale('+sc+')';
-    cv.style.left=Math.max(m,(st.clientWidth-1280*sc)/2)+'px'; cv.style.top=(m?Math.max(m,(st.clientHeight-720*sc)/2):0)+'px';
+    cv.style.width=W+'px'; cv.style.transform='scale('+sc+')'; cv.style.left='0px'; cv.style.top='0px';
+    if(changed) for(const d of cv.children){ if(d.dataset.bx===undefined) continue;   // filter panel (x<=251) keeps its width; the rest stretches
+      const x0=fitX(+d.dataset.bx), x1=fitX(+d.dataset.bx + +d.dataset.bw); d.style.left=x0+'px'; d.style.width=(x1-x0)+'px'; }
   }
+  if(changed){ clearTimeout(fit.t); fit.t=setTimeout(()=>{ try{ if(typeof M!=='undefined'&&M) update(); }catch(e){} try{ if(CA&&CA.rows) caUpdate(); }catch(e){} },60); }
 }
 addEventListener('resize',fit);
 
@@ -3552,7 +3561,7 @@ function emptyRaw(){ const d=()=>({d:[],i:[]}); return {empNo:[],jobCode:[],loc:
 
 /* ---------------- Canvas ---------------- */
 const CC=document.getElementById('canvasCA');
-function cbox(cls,x,y,w,h,z,html){if(y>=88)y-=SHIFT;const d=document.createElement('div');d.className='v '+cls;Object.assign(d.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',zIndex:z});if(html)d.innerHTML=html;CC.appendChild(d);return d;}
+function cbox(cls,x,y,w,h,z,html){if(y>=88)y-=SHIFT;const d=document.createElement('div');d.className='v '+cls;d.dataset.bx=x;d.dataset.bw=w;Object.assign(d.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',zIndex:z});if(html)d.innerHTML=html;CC.appendChild(d);return d;}
 let CA={rows:null,n:0,updated:null,locColor:new Map(),dMin:0,dMax:0};
 const S2={emp:new Set(),loc:new Set(),type:new Set(),dFrom:null,dTo:null};
 const X2={src:null,field:null,keys:new Set()};
@@ -3583,7 +3592,7 @@ function caSlicer(id,label,x,y,w,h,z){
   const sl={id,el,pop,items:[],search:''}; CA_SL[id]=sl;
   el.querySelector('.dd').addEventListener('click',e=>{e.stopPropagation(); const open=!pop.classList.contains('open'); closePops(); if(open){
     const left=parseFloat(el.style.left), top=parseFloat(el.style.top)+h, pw=Math.max(w,240);
-    Object.assign(pop.style,{left:Math.min(left,1280-pw-4)+'px',top:top+'px',width:pw+'px'}); pop.classList.add('open'); pop.querySelector('.search').value=sl.search; caRenderList(sl); pop.querySelector('.search').focus(); }});
+    Object.assign(pop.style,{left:Math.min(left,CANVAS_W-pw-4)+'px',top:top+'px',width:pw+'px'}); pop.classList.add('open'); pop.querySelector('.search').value=sl.search; caRenderList(sl); pop.querySelector('.search').focus(); }});
   el.querySelector('.clr').addEventListener('click',e=>{e.stopPropagation(); S2[id].clear(); caUpdate();});
   pop.addEventListener('click',e=>e.stopPropagation());
   pop.querySelector('.search').addEventListener('input',ev=>{sl.search=ev.target.value.toLowerCase(); caRenderList(sl);});
@@ -3655,7 +3664,7 @@ const CA_COLS=[
 ];
 cbox('casep',245,Y(60),6,660,9500,'');   // blue divider between the sidebar and the table
 const caTbl=cbox('tbl',251,Y(60),1024,652,9000,'<div class="scroller"><table><colgroup>'+CA_COLS.map(c=>'<col style="width:'+c.w+'px">').join('')+'</colgroup><thead><tr>'+CA_COLS.map((c,j)=>'<th data-j="'+j+'"'+(j<3?' style="left:'+CA_COLS.slice(0,j).reduce((s,x)=>s+x.w,0)+'px"':'')+' class="'+(c.c?'c':'')+(j<3?' fz'+(j===2?' fzl':''):'')+'"'+(c.tip?' title="'+c.tip+'"':'')+'>'+esc(c.t)+'<span class="ar"></span></th>').join('')+'</tr></thead><tbody></tbody><tfoot></tfoot></table></div>');
-{ const tb=caTbl.querySelector('table'); tb.style.width=tb.style.minWidth=CA_COLS.reduce((s,c)=>s+c.w,0)+'px'; }  // fit the panel exactly
+{ const tb=caTbl.querySelector('table'); tb.style.minWidth=CA_COLS.reduce((s,c)=>s+c.w,0)+'px'; tb.style.width='100%'; }  // fill the panel; extra width is shared out
 let caSort={j:3,dir:-1};   // PBIX: sorted by Job ID descending
 caTbl.querySelectorAll('th').forEach(th=>th.addEventListener('click',()=>{const j=+th.dataset.j; if(caSort.j===j) caSort.dir=-caSort.dir; else caSort={j,dir:CA_COLS[j].num?-1:1}; caUpdate();}));
 
@@ -4660,7 +4669,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-28.1';
+const APP_VERSION='2026-12-28.3';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
