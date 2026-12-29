@@ -1638,10 +1638,9 @@ function update(){
   drawDate();
 }
 
-function setDefaults(){
+function setDefaults(){   // the dashboard opens with no filters (all lesson statuses, all dates)
   for(const k of ['name','loc','mod','prog','status']) S[k].clear();
-  const c=M.statuses.indexOf('completed'); if(c>=0) S.status.add(c);
-  S.dFrom=DEFAULT_DATE_START<=M.dMax?Math.max(DEFAULT_DATE_START,M.dMin):null; S.dTo=null; PROG_DW=null;
+  S.dFrom=null; S.dTo=null; PROG_DW=null;
   X.chart=null; X.keys.clear();
 }
 document.getElementById('btnDefault').onclick=()=>{setDefaults();update();};
@@ -4719,7 +4718,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-29.5';
+const APP_VERSION='2026-12-29.6';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
