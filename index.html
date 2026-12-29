@@ -562,6 +562,8 @@
   .sclink.add:hover{text-decoration:underline}
   .schow{margin:0 0 10px;font-size:13px;color:#2B3445}
   .scgrip{position:absolute;top:0;right:0;bottom:0;width:10px;cursor:col-resize;touch-action:none}
+  .colgrip{position:absolute;top:0;right:-1px;bottom:0;width:9px;cursor:col-resize;touch-action:none;z-index:2}
+  .colgrip:hover,.colgrip:focus-visible,.colgrip.on{background:rgba(143,180,227,.85);outline:none}
   .scgrip:hover,.scgrip:focus-visible,.scgrip.on{background:#8FB4E3;outline:none}
   .sctbl.fixed{table-layout:fixed}
   .sctbl.fixed td{overflow:hidden;overflow-wrap:anywhere}
@@ -964,7 +966,8 @@
           <label><input type="checkbox" id="fTD"> Training &amp; Development</label>
           <label class="cabox2"><input type="checkbox" id="fCA"> Corrective Actions <small>(confidential HR data)</small></label>
           <label><input type="checkbox" id="fGO1"> Go1 Training</label>
-          <label><input type="checkbox" id="fWD"> Workday (HR tasks)</label></div>
+          <label><input type="checkbox" id="fWD"> Workday (HR tasks)</label>
+          <label><input type="checkbox" id="fSC"> Succession Planning <small>(their locations; can edit plans)</small></label></div>
         <div class="dashpick admpick" id="admPick"><span class="dpl">Admin of <small>(sees all data on that dashboard; no Admin button)</small></span>
           <label><input type="checkbox" id="aTD"> Training &amp; Development</label>
           <label><input type="checkbox" id="aCA"> Corrective Actions</label>
@@ -1437,6 +1440,28 @@ const COLS=[
   {k:'jt',   t:'Job Title',      w:180, get:i=>M.jobTitle[i]<0?'':M.jobTitles[M.jobTitle[i]], sv:i=>M.jobTitle[i]<0?'':M.jobTitles[M.jobTitle[i]]},
   {k:'jc',   t:'Job Code',       w:70,  c:true,  get:i=>M.jobCode[i]<0?'':M.jobCode[i], sv:i=>M.jobCode[i]}
 ];
+/* Column widths: drag the right edge of a heading to widen or narrow a column; double-click it to go back to the
+   standard widths. Widths are remembered in this browser. (Same idea as the Succession Planning table.) */
+function colGrips(host,cols,key,rerender,fullWidth){
+  const std=cols.map(c=>c.w), store='colw_'+key;
+  try{ const w=JSON.parse(localStorage.getItem(store)||'null'); if(Array.isArray(w)&&w.length===cols.length) w.forEach((x,j)=>{ if(x>=30&&x<=900) cols[j].w=x; }); }catch(e){}
+  const apply=()=>{ const t=host.querySelector('table'), sum=cols.reduce((s,c)=>s+c.w,0);
+    host.querySelectorAll('colgroup col').forEach((c,j)=>{ c.style.width=cols[j].w+'px'; });
+    t.style.minWidth=sum+'px'; t.style.width=fullWidth?'100%':sum+'px';
+    host.querySelectorAll('thead th').forEach((th,j)=>{ if(th.classList.contains('fz')) th.style.left=cols.slice(0,j).reduce((s,x)=>s+x.w,0)+'px'; });
+    rerender(); };
+  const keep=()=>{ try{ localStorage.setItem(store,JSON.stringify(cols.map(c=>c.w))); }catch(e){} };
+  host.querySelectorAll('thead th').forEach((th,j)=>{ const g=document.createElement('span'); g.className='colgrip'; g.tabIndex=0; g.title='Drag to resize · double-click for the standard width'; th.append(g);
+    g.addEventListener('click',e=>e.stopPropagation());
+    g.addEventListener('dblclick',e=>{ e.stopPropagation(); cols.forEach((c,i)=>c.w=std[i]); try{ localStorage.removeItem(store); }catch(_){} apply(); });
+    g.addEventListener('keydown',e=>{ if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight') return; e.preventDefault(); e.stopPropagation(); cols[j].w=Math.max(30,cols[j].w+(e.key==='ArrowRight'?16:-16)); apply(); keep(); });
+    g.addEventListener('pointerdown',e=>{ if(e.button) return; e.preventDefault(); e.stopPropagation();
+      const k=th.getBoundingClientRect().width/th.offsetWidth||1, x0=e.clientX, w0=cols[j].w; g.setPointerCapture(e.pointerId); g.classList.add('on'); document.body.classList.add('scdrag');
+      const mv=v=>{ cols[j].w=Math.max(30,Math.min(900,Math.round(w0+(v.clientX-x0)/k))); apply(); };
+      const up=()=>{ g.removeEventListener('pointermove',mv); g.removeEventListener('pointerup',up); g.removeEventListener('pointercancel',up); g.classList.remove('on'); document.body.classList.remove('scdrag'); keep(); };
+      g.addEventListener('pointermove',mv); g.addEventListener('pointerup',up); g.addEventListener('pointercancel',up); }); });
+  if(cols.some((c,j)=>c.w!==std[j])) apply();
+}
 const FZ=3, fzLeft=j=>COLS.slice(0,j).reduce((s,x)=>s+x.w,0);
 box('casep',245,TY(60),6,660,9500,'');   // blue divider between the sidebar and the table
 const tblEl=box('tbl',251,TY(60),1024,652,9000,
@@ -1447,6 +1472,7 @@ sumEl.style.display='none';
 let tRows=new Int32Array(0), sortCol=0, sortDir=1;
 tblEl.querySelectorAll('th').forEach(th=>th.addEventListener('click',()=>{const j=+th.dataset.j; if(sortCol===j) sortDir=-sortDir; else {sortCol=j;sortDir=1;} sortTable(); renderTable(true);}));
 scroller.addEventListener('scroll',()=>renderTable(false));
+setTimeout(()=>colGrips(tblEl,COLS,'td',()=>{ if(typeof M!=='undefined'&&M) renderTable(false); },false),0);
 function sortTable(){
   const c=COLS[sortCol], v=new Array(tRows.length);
   const idx=Array.from(tRows);
@@ -1756,7 +1782,7 @@ function setMeta(src,n,updated){
   TD_META={src,n,updated}; renderMeta();
   subEl.innerHTML='Learning &amp; compliance training activity<br><b style="color:#fff">'+nf.format(n)+'</b> enrollment records';
 }
-function needsPw(u){ const p=u.perms||{}, a=admOf(p); return u.role==='admin'||p.td!==false||!!p.ca||!!p.wd||a.td||a.ca||a.wd; }   // only Go1-only users sign in with their email
+function needsPw(u){ const p=u.perms||{}, a=admOf(p); return u.role==='admin'||p.td!==false||!!p.ca||!!p.wd||!!p.sc||a.td||a.ca||a.wd; }   // only Go1-only users sign in with their email
 const SUPERUSERS=['m.a.mcreary@gmail.com','cmoore@lincolntech.edu'];
 function migrateRoles(){
   if(!ADMIN||ADMIN.rolesV2) return;
@@ -1770,7 +1796,7 @@ function migrateRoles(){
   setTimeout(()=>toast('Roles updated'+(n?' ('+n+' account'+(n===1?'':'s')+' changed)':'')+'. Click Admin → Publish to apply.'),800);
 }
 function startSession(payload,keyRaw,salt,man){
-  SESSION={email:payload.profile.email,profile:payload.profile,keyRaw,salt,manifest:man,wd:payload.wd||null,caPeople:payload.ca&&payload.ca.people||null,caLock:payload.ca&&payload.ca.lock||null,emailOnly:!!payload.profile.emailOnly};
+  SESSION={email:payload.profile.email,profile:payload.profile,keyRaw,salt,manifest:man,wd:payload.wd||null,caPeople:payload.ca&&payload.ca.people||null,sc:payload.sc||null,caLock:payload.ca&&payload.ca.lock||null,emailOnly:!!payload.profile.emailOnly};
   setPrograms(payload.programs); SC.unpub=false; SC.loaded=false; SC.plan={}; SC.people={};
   ADMIN=payload.profile.role==='admin'?{raw:payload.data,users:payload.users||[],source:payload.source,updated:payload.updated,dirty:false,caDocs:payload.caDocs||null,people:payload.people||null,docKey:payload.docKey||null,caUpdated:payload.caUpdated||null,docRepo:payload.docRepo||null,mail:payload.mail||null,caSource:payload.caSource||null,groups:payload.groups||[],wdRepo:payload.wdRepo||null,wdVaultKey:payload.wdVaultKey||null,succKey:payload.succKey||null,rolesV2:!!payload.rolesV2}:null;
   M=buildModel(payload.data); setDefaults(); update(); setMeta(payload.source,M.n,payload.updated);
@@ -1932,7 +1958,7 @@ function summary(arr,word){ if(!arr||!arr.length) return '<span class="all">All<
 /* ---------------- Groups: one set of permissions shared by many users ----------------
    Members' own permissions are kept as a copy of their group's, so publishing, the dashboards and the
    rest of the admin screens work exactly as before. */
-const clonePerms=p=>({locs:[...(p.locs||[])],mods:[...(p.mods||[])],progs:[...(p.progs||[])],ca:!!p.ca,td:p.td!==false,go1:p.go1!==false,wd:!!p.wd,adm:{td:!!(p.adm&&p.adm.td),ca:!!(p.adm&&p.adm.ca),wd:!!(p.adm&&p.adm.wd)}});
+const clonePerms=p=>({locs:[...(p.locs||[])],mods:[...(p.mods||[])],progs:[...(p.progs||[])],ca:!!p.ca,td:p.td!==false,go1:p.go1!==false,wd:!!p.wd,sc:!!p.sc,adm:{td:!!(p.adm&&p.adm.td),ca:!!(p.adm&&p.adm.ca),wd:!!(p.adm&&p.adm.wd)}});
 const admOf=p=>(p&&p.adm)||{};
 function setAdmBoxes(p){ const a=admOf(p); $('#aTD').checked=!!a.td; $('#aCA').checked=!!a.ca; $('#aWD').checked=!!a.wd; }
 function readAdmBoxes(P){ P.adm={td:$('#aTD').checked,ca:$('#aCA').checked,wd:$('#aWD').checked};
@@ -1958,9 +1984,9 @@ function renderGroups(){
 $('#gAdd').onclick=()=>editGroup(null);
 function editGroup(id){
   const g=id?ADMIN.groups.find(x=>x.id===id):null;
-  EDIT={kind:'group',orig:g,perms:g?clonePerms(g.perms):{locs:[],mods:[],progs:[],ca:false,td:true,go1:false,wd:false},
+  EDIT={kind:'group',orig:g,perms:g?clonePerms(g.perms):{locs:[],mods:[],progs:[],ca:false,td:true,go1:false,wd:false,sc:false},
         members:new Set(ADMIN.users.filter(u=>g&&u.group===g.id).map(u=>u.email))};
-  $('#fCA').checked=EDIT.perms.ca; $('#fTD').checked=EDIT.perms.td; $('#fGO1').checked=EDIT.perms.go1; $('#fWD').checked=!!EDIT.perms.wd; setAdmBoxes(EDIT.perms);
+  $('#fCA').checked=EDIT.perms.ca; $('#fTD').checked=EDIT.perms.td; $('#fGO1').checked=EDIT.perms.go1; $('#fWD').checked=!!EDIT.perms.wd; $('#fSC').checked=!!EDIT.perms.sc; setAdmBoxes(EDIT.perms);
   $('#fTitle').textContent=g?'Edit group':'New group'; $('#gName').value=g?g.name:''; $('#memSearch').value=''; $('#modSearch').value='';
   $('#fErr').textContent=''; $('#gFields').style.display=''; $('#uFields').style.display='none';
   $('#fSave').textContent='Save group'; document.querySelector('.dashpick .dpl').textContent='Dashboards this group can open';
@@ -2013,8 +2039,8 @@ async function saveGroup(){
   const name=$('#gName').value.replace(/\s+/g,' ').trim();
   if(!name){ err.textContent='Enter a name for the group.'; return; }
   if((ADMIN.groups||[]).some(x=>x.name.toLowerCase()===name.toLowerCase()&&x!==EDIT.orig)){ err.textContent='A group with that name already exists.'; return; }
-  EDIT.perms.td=$('#fTD').checked; EDIT.perms.ca=$('#fCA').checked; EDIT.perms.go1=$('#fGO1').checked; EDIT.perms.wd=$('#fWD').checked; readAdmBoxes(EDIT.perms);
-  if(!EDIT.perms.td&&!EDIT.perms.ca&&!EDIT.perms.go1&&!EDIT.perms.wd){ err.textContent='Tick at least one dashboard for this group.'; return; }
+  EDIT.perms.td=$('#fTD').checked; EDIT.perms.ca=$('#fCA').checked; EDIT.perms.go1=$('#fGO1').checked; EDIT.perms.wd=$('#fWD').checked; EDIT.perms.sc=$('#fSC').checked; readAdmBoxes(EDIT.perms);
+  if(!EDIT.perms.td&&!EDIT.perms.ca&&!EDIT.perms.go1&&!EDIT.perms.wd&&!EDIT.perms.sc){ err.textContent='Tick at least one dashboard for this group.'; return; }
   if((EDIT.perms.td||EDIT.perms.ca)&&!hasLimits(EDIT.perms)&&!await uiConfirm('This group has no location/module/program limits, so its members will see ALL data in the dashboards ticked. Continue?')) return;
   // new accounts from the training data
   const newp=[...(EDIT.newp||new Map()).entries()].map(([e,v])=>({p:EDIT.people.find(x=>x.emp===e),email:normEmail(v.email)}));
@@ -2051,7 +2077,7 @@ function fillGroupSelect(sel){
   $('#fGroup').value=sel||'';
 }
 $('#fGroup').onchange=()=>{ const g=ADMIN.groups&&ADMIN.groups.find(x=>x.id===$('#fGroup').value);
-  if(g){ EDIT.perms=clonePerms(g.perms); $('#fCA').checked=EDIT.perms.ca; $('#fTD').checked=EDIT.perms.td; $('#fGO1').checked=EDIT.perms.go1; $('#fWD').checked=!!EDIT.perms.wd; setAdmBoxes(EDIT.perms); } renderPickers(); };
+  if(g){ EDIT.perms=clonePerms(g.perms); $('#fCA').checked=EDIT.perms.ca; $('#fTD').checked=EDIT.perms.td; $('#fGO1').checked=EDIT.perms.go1; $('#fWD').checked=!!EDIT.perms.wd; $('#fSC').checked=!!EDIT.perms.sc; setAdmBoxes(EDIT.perms); } renderPickers(); };
 
 function renderUsers(){
   renderMailState(); renderGroups();
@@ -2063,7 +2089,7 @@ function renderUsers(){
     '<td>'+(u.role==='admin'?'<span class="all">All</span>':summary(u.perms.locs,'locations'))+'</td>'+
     '<td>'+(u.role==='admin'?'<span class="all">All</span>':summary(u.perms.progs,'programs'))+'</td>'+
     '<td>'+(u.role==='admin'?'<span class="all">All</span>':summary(u.perms.mods,'modules'))+'</td>'+
-    '<td class="dbs">'+[['T&amp;D',u.role==='admin'||u.perms.td!==false],['Corr. Actions',u.role==='admin'||!!u.perms.ca],['Go1',u.role==='admin'||u.perms.go1!==false],['Workday',u.role==='admin'||!!u.perms.wd]].map(([n,on])=>'<span class="db'+(on?' on':'')+'">'+n+'</span>').join('')+'</td>'+
+    '<td class="dbs">'+[['T&amp;D',u.role==='admin'||u.perms.td!==false],['Corr. Actions',u.role==='admin'||!!u.perms.ca],['Go1',u.role==='admin'||u.perms.go1!==false],['Workday',u.role==='admin'||!!u.perms.wd],['Succession',u.role==='admin'||!!u.perms.sc]].map(([n,on])=>'<span class="db'+(on?' on':'')+'">'+n+'</span>').join('')+'</td>'+
     '<td class="act"><button data-e="'+esc(u.email)+'" class="edit">Edit</button><button data-e="'+esc(u.email)+'" class="del">Remove</button></td></tr>').join('');
   $('#uBody').querySelectorAll('.edit').forEach(b=>b.onclick=()=>editUser(b.dataset.e));
   $('#uBody').querySelectorAll('.del').forEach(b=>b.onclick=async ()=>{
@@ -2168,9 +2194,9 @@ $('#bSave').onclick=async()=>{
 let EDIT=null;
 function editUser(email){
   const u=email?ADMIN.users.find(x=>x.email===email):null;
-  EDIT={kind:'user',orig:u, perms:{locs:[...(u?.perms.locs||[])],mods:[...(u?.perms.mods||[])],progs:[...(u?.perms.progs||[])],ca:!!(u?.perms.ca),td:!(u&&u.perms.td===false),go1:!!(u&&u.perms.go1!==false),wd:!!(u&&u.perms.wd)}};
+  EDIT={kind:'user',orig:u, perms:{locs:[...(u?.perms.locs||[])],mods:[...(u?.perms.mods||[])],progs:[...(u?.perms.progs||[])],ca:!!(u?.perms.ca),td:!(u&&u.perms.td===false),go1:!!(u&&u.perms.go1!==false),wd:!!(u&&u.perms.wd),sc:!!(u&&u.perms.sc)}};
   EDIT.perms.adm={...admOf(u&&u.perms)};
-  $('#fCA').checked=EDIT.perms.ca; $('#fTD').checked=EDIT.perms.td; $('#fGO1').checked=EDIT.perms.go1; $('#fWD').checked=EDIT.perms.wd; setAdmBoxes(EDIT.perms);
+  $('#fCA').checked=EDIT.perms.ca; $('#fTD').checked=EDIT.perms.td; $('#fGO1').checked=EDIT.perms.go1; $('#fWD').checked=EDIT.perms.wd; $('#fSC').checked=!!EDIT.perms.sc; setAdmBoxes(EDIT.perms);
   $('#fTitle').textContent=u?'Edit user':'Add user';
   $('#fEmail').value=u?u.email:''; $('#fName').value=u?.name||''; $('#fRole').value=u?.role||'viewer';
   $('#fPass').value=''; $('#fPass').placeholder=u?(u.key?'Leave blank to keep current password':'Not needed for Go1 only (email sign-in)'):'Needed for every dashboard except Go1 only';
@@ -2224,19 +2250,19 @@ $('#fSave').onclick=async()=>{
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){err.textContent='Enter a valid email address.';return;}
   if(ADMIN.users.some(x=>x.email===email&&x!==EDIT.orig)){err.textContent='That email already has an account.';return;}
   const gpre=role!=='admin'&&ADMIN.groups?ADMIN.groups.find(g=>g.id===$('#fGroup').value):null;
-  const effP=gpre?gpre.perms:(()=>{ const t={td:$('#fTD').checked,ca:$('#fCA').checked,wd:$('#fWD').checked,adm:{}}; readAdmBoxes(t); return t; })();
+  const effP=gpre?gpre.perms:(()=>{ const t={td:$('#fTD').checked,ca:$('#fCA').checked,wd:$('#fWD').checked,sc:$('#fSC').checked,adm:{}}; readAdmBoxes(t); return t; })();
   const needsPass=needsPw({role,perms:effP});
   if(needsPass&&!pass&&!(EDIT.orig&&EDIT.orig.key)){err.textContent='This user needs a password (use Generate). Only Go1-only users sign in with just their email.';return;}
   if(pass&&pass.length<8){err.textContent='Password must be at least 8 characters.';return;}
   if(EDIT.orig&&EDIT.orig.role==='admin'&&role!=='admin'&&ADMIN.users.filter(x=>x.role==='admin').length<2){err.textContent='You must keep at least one Superuser.';return;}
-  const pTD=$('#fTD').checked, pCA=$('#fCA').checked, pGO1=$('#fGO1').checked, pWD=$('#fWD').checked;
+  const pTD=$('#fTD').checked, pCA=$('#fCA').checked, pGO1=$('#fGO1').checked, pWD=$('#fWD').checked, pSC=$('#fSC').checked;
   const gsel=role!=='admin'&&ADMIN.groups?ADMIN.groups.find(g=>g.id===$('#fGroup').value):null;
-  if(!gsel&&role!=='admin'&&!pTD&&!pCA&&!pGO1&&!pWD){err.textContent='Tick at least one dashboard for this user.';return;}
+  if(!gsel&&role!=='admin'&&!pTD&&!pCA&&!pGO1&&!pWD&&!pSC){err.textContent='Tick at least one dashboard for this user.';return;}
   if(!gsel&&role!=='admin'&&((pTD&&!$('#aTD').checked)||(pCA&&!$('#aCA').checked))&&!hasLimits(EDIT.perms)&&!await uiConfirm('This viewer has no location/module/program limits and will see ALL data in the dashboards ticked. Continue?')) return;
   const btn=$('#fSave'); btn.disabled=true; btn.textContent='Saving…';
   try{
     const u=EDIT.orig||{};
-    u.email=email; u.name=name; u.role=role; EDIT.perms.ca=$('#fCA').checked; EDIT.perms.td=$('#fTD').checked; EDIT.perms.go1=$('#fGO1').checked; EDIT.perms.wd=$('#fWD').checked; readAdmBoxes(EDIT.perms); u.perms=role==='admin'?{locs:[],mods:[],progs:[],ca:true,td:true,go1:true,wd:true,adm:{td:true,ca:true,wd:true}}:gsel?clonePerms(gsel.perms):EDIT.perms;
+    u.email=email; u.name=name; u.role=role; EDIT.perms.ca=$('#fCA').checked; EDIT.perms.td=$('#fTD').checked; EDIT.perms.go1=$('#fGO1').checked; EDIT.perms.wd=$('#fWD').checked; EDIT.perms.sc=$('#fSC').checked; readAdmBoxes(EDIT.perms); u.perms=role==='admin'?{locs:[],mods:[],progs:[],ca:true,td:true,go1:true,wd:true,sc:true,adm:{td:true,ca:true,wd:true}}:gsel?clonePerms(gsel.perms):EDIT.perms;
     if(gsel) u.group=gsel.id; else delete u.group;
     if(pass){ const salt=crypto.getRandomValues(new Uint8Array(16)); u.salt=b64e(salt); u.key=b64e(await deriveKeyRaw(pass,salt)); }
     if(!EDIT.orig) ADMIN.users.push(u);
@@ -3258,6 +3284,11 @@ async function publish(cfg){
     const payload={profile:{email:u.email,name:u.name||'',role:u.role,perms:u.perms},updated:ADMIN.updated,source:ADMIN.source,
                    programs:PROGRAMS,
                    data:u.role==='admin'?ADMIN.raw:(u.perms&&u.perms.td===false?emptyRaw():admOf(u.perms).td?ADMIN.raw:subsetRaw(ADMIN.raw,u.perms))};
+    if(u.role!=='admin'&&u.perms&&u.perms.sc&&ADMIN.succKey&&ADMIN.wdRepo){   // Succession Planning for this user's locations
+      if(typeof M!=='undefined'&&M&&ADMIN.raw){ SC.src=null; scBuild(); }
+      const L=u.perms.locs&&u.perms.locs.length?new Set(u.perms.locs):null;
+      payload.sc={key:ADMIN.succKey,repo:ADMIN.wdRepo,locs:L?[...L]:null,emps:[...SC.emp.values()].filter(p=>!L||L.has(p.loc)).map(({emp,name,title,loc,mgr,done,total,lastDone})=>({emp,name,title,loc,mgr,done,total,lastDone}))};
+    }
     if(u.role==='admin'){ payload.users=ADMIN.users; payload.groups=ADMIN.groups||[]; payload.caDocs=ADMIN.caDocs; payload.people=ADMIN.people; payload.caUpdated=ADMIN.caUpdated; payload.docRepo=ADMIN.docRepo||null; payload.docKey=ADMIN.docKey||null; payload.mail=ADMIN.mail||null; payload.caSource=ADMIN.caSource||null; payload.wdRepo=ADMIN.wdRepo||null; payload.wdVaultKey=ADMIN.wdVaultKey||null; payload.succKey=ADMIN.succKey||null; payload.rolesV2=!!ADMIN.rolesV2; }
     else if(u.perms&&u.perms.ca){ const cp=admOf(u.perms).ca?null:u.perms;   // Corrective Actions Admin: every location
       payload.ca={rows:caSubset(caDerive(ADMIN.caDocs,ADMIN.people),cp),files:caFiles(ADMIN.caDocs,ADMIN.people,cp),updated:ADMIN.caUpdated,repo:ADMIN.docRepo||null,
@@ -3668,6 +3699,7 @@ cbox('casep',245,Y(60),6,660,9500,'');   // blue divider between the sidebar and
 const caTbl=cbox('tbl',251,Y(60),1024,652,9000,'<div class="scroller"><table><colgroup>'+CA_COLS.map(c=>'<col style="width:'+c.w+'px">').join('')+'</colgroup><thead><tr>'+CA_COLS.map((c,j)=>'<th data-j="'+j+'"'+(j<3?' style="left:'+CA_COLS.slice(0,j).reduce((s,x)=>s+x.w,0)+'px"':'')+' class="'+(c.c?'c':'')+(j<3?' fz'+(j===2?' fzl':''):'')+'"'+(c.tip?' title="'+c.tip+'"':'')+'>'+esc(c.t)+'<span class="ar"></span></th>').join('')+'</tr></thead><tbody></tbody><tfoot></tfoot></table></div>');
 { const tb=caTbl.querySelector('table'); tb.style.minWidth=CA_COLS.reduce((s,c)=>s+c.w,0)+'px'; tb.style.width='100%'; }  // fill the panel; extra width is shared out
 let caSort={j:3,dir:-1};   // PBIX: sorted by Job ID descending
+setTimeout(()=>colGrips(caTbl,CA_COLS,'ca',()=>{ if(CA.groups) caTable(CA.groups); },true),0);
 caTbl.querySelectorAll('th').forEach(th=>th.addEventListener('click',()=>{const j=+th.dataset.j; if(caSort.j===j) caSort.dir=-caSort.dir; else caSort={j,dir:CA_COLS[j].num?-1:1}; caUpdate();}));
 
 /* ---------------- filtering & rendering ---------------- */
@@ -3906,12 +3938,13 @@ const scT=(k,t)=>'<span class="sctip" data-tip="'+k+'">'+t+'</span>';
     const b=box(), r=el.getBoundingClientRect(); b.textContent=SC_TIP[el.dataset.tip]||''; b.style.display='block';
     b.style.left=Math.max(8,Math.min(r.left,innerWidth-b.offsetWidth-8))+'px'; b.style.top=(r.bottom+6+b.offsetHeight>innerHeight?r.top-b.offsetHeight-6:r.bottom+6)+'px'; };
   for(const id of ['scView','scForm']){ const v=document.getElementById(id); v.addEventListener('mouseover',show); v.addEventListener('focusin',show); v.addEventListener('mouseleave',hide); v.addEventListener('focusout',hide); v.addEventListener('click',hide); v.addEventListener('scroll',hide,true); v.addEventListener('keydown',e=>{ if(e.key==='Escape') hide(); }); } }
-const scCanSee=p=>!!p&&p.role==='admin';
+const scCanSee=p=>!!p&&(p.role==='admin'||!!(p.perms&&p.perms.sc));   // Superusers, and users given Succession Planning
 const scKeyOf=(title,loc)=>loc+'|'+String(title).trim().toLowerCase();
 const scNorm=s=>{ s=String(s||'').trim(); const m=s.match(/^([^,]+),\s*(.+)$/); return (m?m[2]+' '+m[1]:s).replace(/\s+/g,' ').toLowerCase(); };   // "Last, First" -> "first last"
 
 /* one record per active employee: latest job title/location, manager (by employee number), training totals */
 function scBuild(){
+  if(!ADMIN){ const P=SESSION&&SESSION.sc; if(SC.src===P) return; SC.src=P; scFromList(P&&P.emps||[]); return; }
   if(SC.src===M) return; SC.src=M;
   const E=new Map(), last=new Map();
   for(let i=0;i<M.n;i++){ const e=M.empNo[i]; if(e<0) continue;
@@ -3921,6 +3954,10 @@ function scBuild(){
   const P=ADMIN&&ADMIN.people;
   if(P){ if(P.me) P.me.forEach((e,i)=>{ const p=E.get(e); if(p) p.mgr=P.mm[i]; });
          else P.n.forEach((n,i)=>{ const p=E.get(P.emp[i]); if(p&&p.name.toLowerCase()===n.trim()) p.mgr=P.mgr[i]; }); }   // data loaded before this page existed
+  scFinish(E);
+}
+function scFromList(list){ const E=new Map(); for(const p of list) E.set(p.emp,{...p}); scFinish(E); }
+function scFinish(E){
   const R=new Map();
   for(const p of E.values()){ if(!p.title) continue; const k=scKeyOf(p.title,p.loc); if(!R.has(k)) R.set(k,{k,title:p.title,loc:p.loc,who:[]}); R.get(k).who.push(p); }
   SC.emp=E; SC.holders=R;
@@ -3934,15 +3971,18 @@ const scLocTxt=l=>l<0?'—':l;
 const scTrain=p=>p.done+' of '+p.total+' modules completed'+(p.lastDone>=0?', last '+fmtDate(p.lastDone):'');
 function scRoles(){   // roles from the data + planned roles nobody holds any more
   const out=[...SC.holders.values()].map(r=>({...r,plan:SC.plan[r.k]||null}));
-  for(const [k,p] of Object.entries(SC.plan)) if(!SC.holders.has(k)) out.push({k,title:p.title,loc:p.loc,who:[],plan:p});
+  const L=!ADMIN&&SESSION&&SESSION.sc&&SESSION.sc.locs?new Set(SESSION.sc.locs):null;   // users limited to some locations only see those
+  for(const [k,p] of Object.entries(SC.plan)) if(!SC.holders.has(k)&&(!L||L.has(p.loc))) out.push({k,title:p.title,loc:p.loc,who:[],plan:p});
   return out;
 }
 function scCov(p){ if(!p||!p.critical) return ''; const L=(p.succ||[]).filter(s=>SC.emp.has(s.emp)); return !L.length?'none':L.some(s=>s.ready==='now')?'ok':'dev'; }
 const scOthers=(emp,k)=>Object.entries(SC.plan).filter(([x,p])=>x!==k&&(p.succ||[]).some(s=>s.emp===emp)).length;
 
 /* ---- encrypted storage ---- */
+const scKey=()=>ADMIN?ADMIN.succKey:(SESSION&&SESSION.sc&&SESSION.sc.key)||null;
 async function scEnsureKey(){   // first use only: never make a second key when a plan is already saved with another one
-  if(!ADMIN||ADMIN.succKey) return;
+  if(!ADMIN){ if(!scKey()) throw new Error('Succession plans are not set up for your sign-in yet. Ask a Superuser to click Publish.'); return; }
+  if(ADMIN.succKey) return;
   if(await wdGetFile(SC_PATH)) throw new Error('A succession plan is already saved, but your sign-in does not have its key yet. Click Refresh at the top. If that does not help, ask another Superuser to publish.');
   ADMIN.succKey=b64e(crypto.getRandomValues(new Uint8Array(32))); SC.unpub=true; markDirty();
 }
@@ -3952,7 +3992,7 @@ async function scKeepKey(){   // before publishing: keep the key that is already
   if(p.succKey) ADMIN.succKey=p.succKey;
 }
 async function scRead(){ const f=await wdGetFile(SC_PATH); if(!f) return {roles:{},people:{},sha:null};
-  let d; try{ d=await wdDec(f.txt,ADMIN.succKey); }catch(e){ throw new Error('The succession plan could not be unlocked with your key. Sign out and back in; if it continues, another Superuser needs to publish.'); }
+  let d; try{ d=await wdDec(f.txt,scKey()); }catch(e){ throw new Error('The succession plan could not be unlocked with your key. Sign out and back in; if it continues, another Superuser needs to publish.'); }
   return {roles:d.roles||{},people:d.people||{},sha:f.sha}; }
 async function scLoad(){
   if(!WD.repo||!WD.repo.token){ SC.err='Succession plans are saved in the private Workday repository, which is not connected yet. Connect it in Admin → Data → Workday repository.'; scRender(); return; }
@@ -3965,7 +4005,7 @@ async function scWrite(apply){   // apply(roles, people) runs on the newest copy
   for(let t=0;t<5;t++){
     const {roles,people,sha}=await scRead();
     try{ apply(roles,people); }catch(e){ const x=await scRead(); SC.plan=x.roles; SC.people=x.people; throw e; }
-    const body={message:'Update succession plan',content:b64uEnc(await wdEnc({version:2,roles,people},ADMIN.succKey)),branch:WD.repo.branch||'main'}; if(sha) body.sha=sha;
+    const body={message:'Update succession plan',content:b64uEnc(await wdEnc({version:2,roles,people},scKey())),branch:WD.repo.branch||'main'}; if(sha) body.sha=sha;
     const r=await wdApi('/contents/'+SC_PATH,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(r.ok){ SC.plan=roles; SC.people=people; return; }
     if(r.status===409||r.status===422){ await new Promise(z=>setTimeout(z,300+Math.random()*500)); continue; }
@@ -3985,7 +4025,7 @@ const scSave=(k,entry,exp)=>scWrite((roles,people)=>{   // one role + the experi
 /* ---- list ---- */
 function scShow(on){
   $('#scView').style.display=on?'flex':'none'; if(!on) return;
-  WD.repo=wdRepoFor(); scBuild(); scRender(); scLoad();
+  WD.repo=wdRepoFor()||(SESSION&&SESSION.sc&&SESSION.sc.repo)||null; scBuild(); scRender(); scLoad();
 }
 /* sorting: first click A-Z / low-high, second click reverses, third goes back to critical roles first. Blanks always go last. */
 const SC_SORT={
@@ -4678,7 +4718,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-28.4';
+const APP_VERSION='2026-12-29.2';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
