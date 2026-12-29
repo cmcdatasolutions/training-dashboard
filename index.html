@@ -3588,6 +3588,7 @@ function caCanSee(profile){ return profile.role==='admin' || !!(profile.perms&&p
 function tdCanSee(profile){ return profile.role==='admin' || !(profile.perms&&profile.perms.td===false); }
 function go1CanSee(profile){ return profile.role==='admin' || !(profile.perms&&profile.perms.go1===false); }
 const GO1_URL='https://cmcdatasolutions.github.io/go1-training-catalog/';
+const go1Fresh=u=>u+(u.includes('?')?'&':'?')+'t='+Date.now().toString(36);   // new address each time, so browsers never reuse an old copy of the Go1 page
 function emptyRaw(){ const d=()=>({d:[],i:[]}); return {empNo:[],jobCode:[],loc:[],enroll:[],complete:[],first:d(),last:d(),jobTitle:d(),modId:d(),modTitle:d(),status:d()}; }
 
 /* ---------------- Canvas ---------------- */
@@ -4239,7 +4240,7 @@ function showView(v){
   if(v==='ca'&&!(SESSION&&caCanSee(SESSION.profile))) v='td';
   if(v==='wd'&&!(SESSION&&wdCanSee(SESSION.profile))) v='td';
   if(v==='sc'&&!(SESSION&&scCanSee(SESSION.profile))) v='td';
-  if(v==='td'&&SESSION&&!tdCanSee(SESSION.profile)){ if(caCanSee(SESSION.profile)) v='ca'; else if(wdCanSee(SESSION.profile)) v='wd'; else { try{sessionStorage.setItem('td_dash','["go1"]');}catch(e){} location.replace(GO1_URL); return; } }
+  if(v==='td'&&SESSION&&!tdCanSee(SESSION.profile)){ if(caCanSee(SESSION.profile)) v='ca'; else if(wdCanSee(SESSION.profile)) v='wd'; else { try{sessionStorage.setItem('td_dash','["go1"]');}catch(e){} location.replace(go1Fresh(GO1_URL)); return; } }
   VIEW=v; closePops(); hideTip();
   document.querySelector('#toolbar .ttl').textContent=v==='ca'?'Corrective Action Dashboard':v==='wd'?'Workday':v==='sc'?'Succession Planning':'Training & Development Dashboard';
   C.style.display=v==='td'?'':'none'; CC.style.display=v==='ca'?'':'none'; wdShow(v==='wd'); scShow(v==='sc');
@@ -4254,7 +4255,7 @@ function showView(v){
 }
 async function onDashChange(e){
   const v=e.target.value;
-  if(v.startsWith('url:')){ if(ADMIN&&ADMIN.dirty&&!await uiConfirm('You have unpublished changes. Leave this dashboard?')){renderDashSelects();return;} location.href=v.slice(4); return; }
+  if(v.startsWith('url:')){ if(ADMIN&&ADMIN.dirty&&!await uiConfirm('You have unpublished changes. Leave this dashboard?')){renderDashSelects();return;} location.href=go1Fresh(v.slice(4)); return; }
   showView(v);
 }
 document.querySelectorAll('#dashSel, .dashSel').forEach(s=>{ const c=s.cloneNode(false); s.replaceWith(c); c.addEventListener('change',onDashChange); });
@@ -4718,7 +4719,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-29.2';
+const APP_VERSION='2026-12-29.3';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
