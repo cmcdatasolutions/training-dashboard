@@ -768,7 +768,7 @@
     <div class="lhead"><div class="lt"><b>TRAINING &amp; DEVELOPMENT</b> DASHBOARD</div><div class="ls">Sign in to view your training data</div></div>
     <div class="lbody">
       <label>Email address<input id="lEmail" type="email" autocomplete="username" required></label>
-      <label>Password<input id="lPass" type="password" autocomplete="current-password" placeholder="Leave blank if you only use Workday"></label>
+      <label>Password<input id="lPass" type="password" autocomplete="current-password" placeholder="Leave blank if only Go1 Training Dashboard Access"></label>
       <div id="loginErr" class="lerr"></div>
       <button id="loginBtn" type="submit">Sign in</button>
       <div class="lfoot">Don't have access or forgot your password? Contact your dashboard administrator.</div>
@@ -4756,7 +4756,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-31.1';
+const APP_VERSION='2026-12-31.2';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
