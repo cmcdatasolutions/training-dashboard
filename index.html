@@ -229,6 +229,9 @@
   .vbar{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#fff;border-bottom:1px solid #DCE3EE;font-size:13px}
   .vbar b{overflow:hidden;text-overflow:ellipsis;white-space:pre}
   #docList .nm{white-space:pre-wrap}
+  #docList .dl.lockd{cursor:not-allowed;opacity:.6}
+  #docList .dl.lockd .nm::after{content:" \1F512  restricted";font-size:10px;font-weight:700;color:#B3261E;white-space:nowrap}
+  #docList .dl.lockd:hover{background:none}
   #docList .dsrc{font-size:10px;font-weight:700;color:#1F4E8C;background:#EAF1FB;border-radius:4px;padding:1px 5px;margin-left:2px}
   #docList .dsrc.f{color:#5A6478;background:#EEF1F6}   /* show file names exactly as in the folder (keep double spaces) */
   .vbar .pnote{font-size:11.5px;color:#5A6478;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -967,7 +970,8 @@
           <label class="cabox2"><input type="checkbox" id="fCA"> Corrective Actions <small>(confidential HR data)</small></label>
           <label><input type="checkbox" id="fGO1"> Go1 Training</label>
           <label><input type="checkbox" id="fWD"> Workday (HR tasks)</label>
-          <label><input type="checkbox" id="fSC"> Succession Planning <small>(their locations; can edit plans)</small></label></div>
+          <label><input type="checkbox" id="fSC"> Succession Planning <small>(their locations; can edit plans)</small></label>
+          <label><input type="checkbox" id="fSEP"> Separation agreements <small>(Corrective Actions column and documents; Admins always have it)</small></label></div>
         <div class="dashpick admpick" id="admPick"><span class="dpl">Admin of <small>(sees all data on that dashboard; no Admin button)</small></span>
           <label><input type="checkbox" id="aTD"> Training &amp; Development</label>
           <label><input type="checkbox" id="aCA"> Corrective Actions</label>
@@ -1957,7 +1961,7 @@ function summary(arr,word){ if(!arr||!arr.length) return '<span class="all">All<
 /* ---------------- Groups: one set of permissions shared by many users ----------------
    Members' own permissions are kept as a copy of their group's, so publishing, the dashboards and the
    rest of the admin screens work exactly as before. */
-const clonePerms=p=>({locs:[...(p.locs||[])],mods:[...(p.mods||[])],progs:[...(p.progs||[])],ca:!!p.ca,td:p.td!==false,go1:p.go1!==false,wd:!!p.wd,sc:!!p.sc,adm:{td:!!(p.adm&&p.adm.td),ca:!!(p.adm&&p.adm.ca),wd:!!(p.adm&&p.adm.wd)}});
+const clonePerms=p=>({locs:[...(p.locs||[])],mods:[...(p.mods||[])],progs:[...(p.progs||[])],ca:!!p.ca,td:p.td!==false,go1:p.go1!==false,wd:!!p.wd,sc:!!p.sc,sep:!!p.sep,adm:{td:!!(p.adm&&p.adm.td),ca:!!(p.adm&&p.adm.ca),wd:!!(p.adm&&p.adm.wd)}});
 const admOf=p=>(p&&p.adm)||{};
 function setAdmBoxes(p){ const a=admOf(p); $('#aTD').checked=!!a.td; $('#aCA').checked=!!a.ca; $('#aWD').checked=!!a.wd; }
 function readAdmBoxes(P){ P.adm={td:$('#aTD').checked,ca:$('#aCA').checked,wd:$('#aWD').checked};
@@ -1983,9 +1987,9 @@ function renderGroups(){
 $('#gAdd').onclick=()=>editGroup(null);
 function editGroup(id){
   const g=id?ADMIN.groups.find(x=>x.id===id):null;
-  EDIT={kind:'group',orig:g,perms:g?clonePerms(g.perms):{locs:[],mods:[],progs:[],ca:false,td:true,go1:false,wd:false,sc:false},
+  EDIT={kind:'group',orig:g,perms:g?clonePerms(g.perms):{locs:[],mods:[],progs:[],ca:false,td:true,go1:false,wd:false,sc:false,sep:false},
         members:new Set(ADMIN.users.filter(u=>g&&u.group===g.id).map(u=>u.email))};
-  $('#fCA').checked=EDIT.perms.ca; $('#fTD').checked=EDIT.perms.td; $('#fGO1').checked=EDIT.perms.go1; $('#fWD').checked=!!EDIT.perms.wd; $('#fSC').checked=!!EDIT.perms.sc; setAdmBoxes(EDIT.perms);
+  $('#fCA').checked=EDIT.perms.ca; $('#fTD').checked=EDIT.perms.td; $('#fGO1').checked=EDIT.perms.go1; $('#fWD').checked=!!EDIT.perms.wd; $('#fSC').checked=!!EDIT.perms.sc; $('#fSEP').checked=!!EDIT.perms.sep; setAdmBoxes(EDIT.perms);
   $('#fTitle').textContent=g?'Edit group':'New group'; $('#gName').value=g?g.name:''; $('#memSearch').value=''; $('#modSearch').value='';
   $('#fErr').textContent=''; $('#gFields').style.display=''; $('#uFields').style.display='none';
   $('#fSave').textContent='Save group'; document.querySelector('.dashpick .dpl').textContent='Dashboards this group can open';
@@ -2038,7 +2042,7 @@ async function saveGroup(){
   const name=$('#gName').value.replace(/\s+/g,' ').trim();
   if(!name){ err.textContent='Enter a name for the group.'; return; }
   if((ADMIN.groups||[]).some(x=>x.name.toLowerCase()===name.toLowerCase()&&x!==EDIT.orig)){ err.textContent='A group with that name already exists.'; return; }
-  EDIT.perms.td=$('#fTD').checked; EDIT.perms.ca=$('#fCA').checked; EDIT.perms.go1=$('#fGO1').checked; EDIT.perms.wd=$('#fWD').checked; EDIT.perms.sc=$('#fSC').checked; readAdmBoxes(EDIT.perms);
+  EDIT.perms.td=$('#fTD').checked; EDIT.perms.ca=$('#fCA').checked; EDIT.perms.go1=$('#fGO1').checked; EDIT.perms.wd=$('#fWD').checked; EDIT.perms.sc=$('#fSC').checked; EDIT.perms.sep=$('#fSEP').checked; readAdmBoxes(EDIT.perms);
   if(!EDIT.perms.td&&!EDIT.perms.ca&&!EDIT.perms.go1&&!EDIT.perms.wd&&!EDIT.perms.sc){ err.textContent='Tick at least one dashboard for this group.'; return; }
   if((EDIT.perms.td||EDIT.perms.ca)&&!hasLimits(EDIT.perms)&&!await uiConfirm('This group has no location/module/program limits, so its members will see ALL data in the dashboards ticked. Continue?')) return;
   // new accounts from the training data
@@ -2076,7 +2080,7 @@ function fillGroupSelect(sel){
   $('#fGroup').value=sel||'';
 }
 $('#fGroup').onchange=()=>{ const g=ADMIN.groups&&ADMIN.groups.find(x=>x.id===$('#fGroup').value);
-  if(g){ EDIT.perms=clonePerms(g.perms); $('#fCA').checked=EDIT.perms.ca; $('#fTD').checked=EDIT.perms.td; $('#fGO1').checked=EDIT.perms.go1; $('#fWD').checked=!!EDIT.perms.wd; $('#fSC').checked=!!EDIT.perms.sc; setAdmBoxes(EDIT.perms); } renderPickers(); };
+  if(g){ EDIT.perms=clonePerms(g.perms); $('#fCA').checked=EDIT.perms.ca; $('#fTD').checked=EDIT.perms.td; $('#fGO1').checked=EDIT.perms.go1; $('#fWD').checked=!!EDIT.perms.wd; $('#fSC').checked=!!EDIT.perms.sc; $('#fSEP').checked=!!EDIT.perms.sep; setAdmBoxes(EDIT.perms); } renderPickers(); };
 
 function renderUsers(){
   renderMailState(); renderGroups();
@@ -2088,7 +2092,7 @@ function renderUsers(){
     '<td>'+(u.role==='admin'?'<span class="all">All</span>':summary(u.perms.locs,'locations'))+'</td>'+
     '<td>'+(u.role==='admin'?'<span class="all">All</span>':summary(u.perms.progs,'programs'))+'</td>'+
     '<td>'+(u.role==='admin'?'<span class="all">All</span>':summary(u.perms.mods,'modules'))+'</td>'+
-    '<td class="dbs">'+[['T&amp;D',u.role==='admin'||u.perms.td!==false],['Corr. Actions',u.role==='admin'||!!u.perms.ca],['Go1',u.role==='admin'||u.perms.go1!==false],['Workday',u.role==='admin'||!!u.perms.wd],['Succession',u.role==='admin'||!!u.perms.sc]].map(([n,on])=>'<span class="db'+(on?' on':'')+'">'+n+'</span>').join('')+'</td>'+
+    '<td class="dbs">'+[['T&amp;D',u.role==='admin'||u.perms.td!==false],['Corr. Actions',u.role==='admin'||!!u.perms.ca],['Go1',u.role==='admin'||u.perms.go1!==false],['Workday',u.role==='admin'||!!u.perms.wd],['Succession',u.role==='admin'||!!u.perms.sc],['Separations',u.role==='admin'||!!admOf(u.perms).ca||!!u.perms.sep]].map(([n,on])=>'<span class="db'+(on?' on':'')+'">'+n+'</span>').join('')+'</td>'+
     '<td class="act"><button data-e="'+esc(u.email)+'" class="edit">Edit</button><button data-e="'+esc(u.email)+'" class="del">Remove</button></td></tr>').join('');
   $('#uBody').querySelectorAll('.edit').forEach(b=>b.onclick=()=>editUser(b.dataset.e));
   $('#uBody').querySelectorAll('.del').forEach(b=>b.onclick=async ()=>{
@@ -2193,9 +2197,9 @@ $('#bSave').onclick=async()=>{
 let EDIT=null;
 function editUser(email){
   const u=email?ADMIN.users.find(x=>x.email===email):null;
-  EDIT={kind:'user',orig:u, perms:{locs:[...(u?.perms.locs||[])],mods:[...(u?.perms.mods||[])],progs:[...(u?.perms.progs||[])],ca:!!(u?.perms.ca),td:!(u&&u.perms.td===false),go1:!!(u&&u.perms.go1!==false),wd:!!(u&&u.perms.wd),sc:!!(u&&u.perms.sc)}};
+  EDIT={kind:'user',orig:u, perms:{locs:[...(u?.perms.locs||[])],mods:[...(u?.perms.mods||[])],progs:[...(u?.perms.progs||[])],ca:!!(u?.perms.ca),td:!(u&&u.perms.td===false),go1:!!(u&&u.perms.go1!==false),wd:!!(u&&u.perms.wd),sc:!!(u&&u.perms.sc),sep:!!(u&&u.perms.sep)}};
   EDIT.perms.adm={...admOf(u&&u.perms)};
-  $('#fCA').checked=EDIT.perms.ca; $('#fTD').checked=EDIT.perms.td; $('#fGO1').checked=EDIT.perms.go1; $('#fWD').checked=EDIT.perms.wd; $('#fSC').checked=!!EDIT.perms.sc; setAdmBoxes(EDIT.perms);
+  $('#fCA').checked=EDIT.perms.ca; $('#fTD').checked=EDIT.perms.td; $('#fGO1').checked=EDIT.perms.go1; $('#fWD').checked=EDIT.perms.wd; $('#fSC').checked=!!EDIT.perms.sc; $('#fSEP').checked=!!EDIT.perms.sep; setAdmBoxes(EDIT.perms);
   $('#fTitle').textContent=u?'Edit user':'Add user';
   $('#fEmail').value=u?u.email:''; $('#fName').value=u?.name||''; $('#fRole').value=u?.role||'viewer';
   $('#fPass').value=''; $('#fPass').placeholder=u?(u.key?'Leave blank to keep current password':'Not needed for Go1 only (email sign-in)'):'Needed for every dashboard except Go1 only';
@@ -2261,7 +2265,7 @@ $('#fSave').onclick=async()=>{
   const btn=$('#fSave'); btn.disabled=true; btn.textContent='Saving…';
   try{
     const u=EDIT.orig||{};
-    u.email=email; u.name=name; u.role=role; EDIT.perms.ca=$('#fCA').checked; EDIT.perms.td=$('#fTD').checked; EDIT.perms.go1=$('#fGO1').checked; EDIT.perms.wd=$('#fWD').checked; EDIT.perms.sc=$('#fSC').checked; readAdmBoxes(EDIT.perms); u.perms=role==='admin'?{locs:[],mods:[],progs:[],ca:true,td:true,go1:true,wd:true,sc:true,adm:{td:true,ca:true,wd:true}}:gsel?clonePerms(gsel.perms):EDIT.perms;
+    u.email=email; u.name=name; u.role=role; EDIT.perms.ca=$('#fCA').checked; EDIT.perms.td=$('#fTD').checked; EDIT.perms.go1=$('#fGO1').checked; EDIT.perms.wd=$('#fWD').checked; EDIT.perms.sc=$('#fSC').checked; EDIT.perms.sep=$('#fSEP').checked; readAdmBoxes(EDIT.perms); u.perms=role==='admin'?{locs:[],mods:[],progs:[],ca:true,td:true,go1:true,wd:true,sc:true,sep:true,adm:{td:true,ca:true,wd:true}}:gsel?clonePerms(gsel.perms):EDIT.perms;
     if(gsel) u.group=gsel.id; else delete u.group;
     if(pass){ const salt=crypto.getRandomValues(new Uint8Array(16)); u.salt=b64e(salt); u.key=b64e(await deriveKeyRaw(pass,salt)); }
     if(!EDIT.orig) ADMIN.users.push(u);
@@ -3296,6 +3300,10 @@ async function publish(cfg){
         const locs=cp&&cp.locs&&cp.locs.length?cp.locs:null;
         payload.ca.lock=locs?{schools:Object.fromEntries(await Promise.all(locs.map(async L=>[lkLoc(L),b64e(await lkDerive(LK_MASTER,'school|'+lkLoc(L)))])))}
                             :{all:b64e(await lkDerive(LK_MASTER,'all'))};
+        if(admOf(u.perms).ca||u.perms.sep){   // separation agreements: their own keys (Admins and users given access only)
+          if(locs) payload.ca.lock.sepSchools=Object.fromEntries(await Promise.all(locs.map(async L=>[lkLoc(L),b64e(await lkDerive(LK_MASTER,'school-sep|'+lkLoc(L)))])));
+          else payload.ca.lock.allSep=b64e(await lkDerive(LK_MASTER,'all-sep'));
+        }
       } }
     if(u.role!=='admin'&&u.perms&&u.perms.wd){
       payload.wd={repo:ADMIN.wdRepo||null,staff:wdStaffList(),key:u.wdKey||null};   // their own document key only
@@ -3885,6 +3893,11 @@ function caTable(groups){
 
 /* ---------------- data in / defaults ---------------- */
 function caSetRows(rows,updated){
+  CA.sepPaths=new Set();
+  if(rows&&rows.e&&!caCanSep()){   // leave separation agreements out of every count, chart and report
+    const keep=[]; for(let i=0;i<rows.e.length;i++){ if(rows.t[i]==='Separation Agreement') CA.sepPaths.add(rows.p[i]); else keep.push(i); }
+    if(keep.length<rows.e.length){ const r={}; for(const [k,v] of Object.entries(rows)) r[k]=Array.isArray(v)?keep.map(i=>v[i]):v; rows=r; }
+  }
   CA.rows=rows; CA.n=rows?rows.e.length:0; CA.updated=updated||null;
   const locs=[...new Set(rows?rows.l:[])].filter(v=>v>=0).sort((a,b)=>a-b);
   CA.locColor=new Map(locs.map((v,i)=>[v,DATA_COLORS[i%DATA_COLORS.length]]));
@@ -4262,7 +4275,23 @@ document.getElementById('btnDefault').onclick=()=>{ if(VIEW==='ca'){caDefaults()
 document.getElementById('btnClear').onclick=()=>{ if(VIEW==='ca'){caClear();caUpdate();} else {for(const k of ['name','loc','mod','prog','status']) S[k].clear(); S.dFrom=S.dTo=null; PROG_DW=null; X.chart=null; X.keys.clear(); update();} };
 
 /* called from startSession */
+/* Separation agreements: only Superusers, Corrective Actions Admins and users given "Separation agreements" see the column,
+   the counts and the documents. Others see the documents listed (locked) but cannot open them; the GitHub job does not
+   give them the keys for those files. */
+function caCanSep(){ const P=SESSION&&SESSION.profile; if(!P) return !!ADMIN; return P.role==='admin'||!!admOf(P.perms||{}).ca||!!(P.perms&&P.perms.sep); }
+function caApplySepAccess(){
+  if(caCanSep()||CA.noSep) return; CA.noSep=true;
+  const rm=(a,f)=>{ const i=a.findIndex(f); if(i>=0) a.splice(i,1); };
+  rm(CA_COLS,c=>c.k==='Separation Agreement'); rm(CA_TABLE_TYPES,t=>t==='Separation Agreement'); rm(WK_TYPES,t=>t==='Separation Agreement');
+  const tb=caTbl.querySelector('table');
+  tb.querySelector('colgroup').innerHTML=CA_COLS.map(c=>'<col style="width:'+c.w+'px">').join('');
+  tb.querySelector('thead').innerHTML='<tr>'+CA_COLS.map((c,j)=>'<th data-j="'+j+'"'+(j<3?' style="left:'+CA_COLS.slice(0,j).reduce((s,x)=>s+x.w,0)+'px"':'')+' class="'+(c.c?'c':'')+(j<3?' fz'+(j===2?' fzl':''):'')+'"'+(c.tip?' title="'+c.tip+'"':'')+'>'+esc(c.t)+'<span class="ar"></span></th>').join('')+'</tr>';
+  tb.style.minWidth=CA_COLS.reduce((s,c)=>s+c.w,0)+'px';
+  caTbl.querySelectorAll('th').forEach(th=>th.addEventListener('click',()=>{const j=+th.dataset.j; if(caSort.j===j) caSort.dir=-caSort.dir; else caSort={j,dir:CA_COLS[j].num?-1:1}; caUpdate();}));
+  colGrips(caTbl,CA_COLS,'ca-nosep',()=>{ if(CA.groups) caTable(CA.groups); },true);
+}
 function caInit(payload){
+  caApplySepAccess();
   let rows=null, upd=null;
   if(payload.profile.role==='admin'){ rows=caDerive(ADMIN.caDocs,ADMIN.people); upd=ADMIN.caUpdated; CA.files=caFiles(ADMIN.caDocs,ADMIN.people,null); CA.repo=ADMIN.docRepo; }
   else if(payload.ca){ rows=payload.ca.rows; upd=payload.ca.updated; CA.files=payload.ca.files||null; CA.repo=payload.ca.repo||null; }
@@ -4325,12 +4354,14 @@ function caOpenDocs(g,type){
   document.getElementById('docTitle').textContent=g.e+(type==='D'?' — drafts':type?' — '+type:' — all documents');
   document.getElementById('docSub').textContent='Location '+g.l+' · '+(g.j||'')+(g.m&&g.m.trim()?' · Manager: '+g.m:'');
   const ul=document.getElementById('docList');
+  const noSep=!caCanSep(), lockd=x=>noSep&&(x.t==='Separation Agreement'||CA.sepPaths&&CA.sepPaths.has(x.p)||!!(CA_LOCK&&CA_LOCK.keys[x.p]&&CA_LOCK.keys[x.p].x));
   ul.innerHTML=list.map((x,i)=>{ const ext=(x.n.split('.').pop()||'').toLowerCase();
-    return '<div class="dl'+(hit(x)?' hit':'')+'" data-i="'+i+'"><div class="dn"><span class="ext">'+esc(ext.toUpperCase().slice(0,4))+'</span><span class="nm">'+esc(x.n)+'</span></div>'+
+    return '<div class="dl'+(hit(x)?' hit':'')+(lockd(x)?' lockd':'')+'" data-i="'+i+'"'+(lockd(x)?' title="Separation agreement: restricted. Ask a Superuser if you need access."':'')+'><div class="dn"><span class="ext">'+esc(ext.toUpperCase().slice(0,4))+'</span><span class="nm">'+esc(x.n)+'</span></div>'+
       '<div class="dm"'+(x.d>=0?' title="'+(x.ls?'Date written in the letter. File last modified '+fmtDate(x.fm)+'.':'No date found in the document, so the file\'s modified date is used.')+'"':'')+'>'+(x.d>=0?fmtDate(x.d)+(x.ls?' <span class="dsrc">letter date</span>':' <span class="dsrc f">file date</span>'):'')+(x.t&&x.t!=='Active'?' · <b style="color:'+(CA_TYPE_COLOR[x.t]||'#5A6478')+'">'+esc(x.t)+'</b>':' · not counted')+'</div></div>'; }).join('')||'<div class="dempty">No files found for this employee.</div>';
-  ul.querySelectorAll('.dl').forEach(el=>el.addEventListener('click',()=>{ ul.querySelectorAll('.dl').forEach(x=>x.classList.remove('sel')); el.classList.add('sel'); caShowDoc(list[+el.dataset.i]); }));
+  ul.querySelectorAll('.dl').forEach(el=>el.addEventListener('click',()=>{ if(el.classList.contains('lockd')){ caViewerMsg('This is a separation agreement. Only Superusers, Corrective Actions Admins and users given access to separation agreements can open it.'); return; }
+    ul.querySelectorAll('.dl').forEach(x=>x.classList.remove('sel')); el.classList.add('sel'); caShowDoc(list[+el.dataset.i]); }));
   m.style.display='flex'; caViewerMsg(CA.repo&&CA.repo.token?'Select a document on the left to open it.':'The documents repository has not been connected yet. An admin can add it in Admin → Data → Documents repository.');
-  const first=ul.querySelector('.dl.hit')||ul.querySelector('.dl'); if(first&&CA.repo&&CA.repo.token) first.click();
+  const first=ul.querySelector('.dl.hit:not(.lockd)')||ul.querySelector('.dl:not(.lockd)'); if(first&&CA.repo&&CA.repo.token) first.click();
 }
 function caViewerMsg(s,bad){ const v=document.getElementById('docView'); if(DOC_URL){URL.revokeObjectURL(DOC_URL);DOC_URL=null;} v.innerHTML='<div class="dmsg'+(bad?' bad':'')+'">'+s+'</div>'; }
 async function caFetchDoc(path){
@@ -4563,10 +4594,12 @@ async function caRaw(R,path){
   return fetch(url,{headers:{Authorization:'Bearer '+R.token,Accept:'application/vnd.github.raw'},cache:'no-store'});
 }
 async function caFetchLocked(R,K){
-  const lists=[];
-  if(K.master) lists.push(['_access/all.enc',await lkDerive(K.master,'all')]);
+  const lists=[], sepLists=[], fn=L=>L.replace(/[^A-Za-z0-9_-]/g,'_');
+  if(K.master){ lists.push(['_access/all.enc',await lkDerive(K.master,'all')]); sepLists.push(['_access/all-sep.enc',await lkDerive(K.master,'all-sep')]); }
   else if(K.all) lists.push(['_access/all.enc',b64d(K.all)]);
-  else if(K.schools) for(const [L,k] of Object.entries(K.schools)) lists.push(['_access/s-'+L.replace(/[^A-Za-z0-9_-]/g,'_')+'.enc',b64d(k)]);
+  else if(K.schools) for(const [L,k] of Object.entries(K.schools)) lists.push(['_access/s-'+fn(L)+'.enc',b64d(k)]);
+  if(K.allSep) sepLists.push(['_access/all-sep.enc',b64d(K.allSep)]);
+  if(K.sepSchools) for(const [L,k] of Object.entries(K.sepSchools)) sepLists.push(['_access/s-'+fn(L)+'-sep.enc',b64d(k)]);
   const idx={folders:[],_dates:{},generated:null}, byRoot=new Map(), keys={}; let found=0;
   for(const [path,key] of lists){
     const r=await caRaw(R,path); if(r.status===404) continue;
@@ -4577,10 +4610,15 @@ async function caFetchLocked(R,K){
     for(const root of (j.roots||[])) if(!byRoot.has(root)){ const fo={root,files:[]}; byRoot.set(root,fo); idx.folders.push(fo); }
     for(const f of j.files){ const rel=f.r+'/'+f.p; if(keys[rel]) continue;
       let fo=byRoot.get(f.r); if(!fo){ fo={root:f.r,files:[]}; byRoot.set(f.r,fo); idx.folders.push(fo); }
-      fo.files.push({p:f.p,d:f.d,s:f.s,up:f.up!==false&&!!f.b}); keys[rel]={b:f.b||null,k:f.k||null};
+      fo.files.push({p:f.p,d:f.d,s:f.s,up:f.up!==false&&!!f.b}); keys[rel]={b:f.b||null,k:f.k||null,x:f.x?1:0};   // x: separation agreement (key only in the -sep lists)
       if(f.dd) idx._dates[rel]={d:f.dd,m:f.dm}; }
   }
   if(!found) return null;
+  for(const [path,key] of sepLists){   // keys for separation agreements, for those allowed to open them
+    try{ const r=await caRaw(R,path); if(!r.ok) continue;
+      const j=JSON.parse(new TextDecoder().decode(await lkUnlock(key,await r.arrayBuffer())));
+      for(const f of j.files){ const rel=f.r+'/'+f.p; if(keys[rel]) keys[rel].k=f.k; } }catch(e){}
+  }
   CA_LOCK={keys}; idx._locked=true; return idx;
 }
 async function caFetchIndex(R){
@@ -4718,7 +4756,7 @@ $('#wSave').onclick=async()=>{
 $('#wClear').onclick=async ()=>{ if(!await uiConfirm('Disconnect the Workday repository? Nobody will be able to see or update Workday tasks after you publish.')) return; ADMIN.wdRepo=null; WD.repo=null; markDirty(); renderWdRepo(); $('#wMsg').textContent=''; };
 
 /* ---------------- Auto-update: reload when a newer version of this page is published ---------------- */
-const APP_VERSION='2026-12-29.6';
+const APP_VERSION='2026-12-31.1';
 async function checkAppVersion(){
   try{
     const r=await fetch('app.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
